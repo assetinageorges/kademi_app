@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:smooth_page_indicator/smooth_page_indicator.dart';
+import 'package:kademi_app/core/constants/appli_couleurs.dart';
+// import '../auth/login_screen.dart';
+
+class EcranDeBienvenu extends StatefulWidget {
+  const EcranDeBienvenu({super.key});
+
+  @override
+  State<EcranDeBienvenu> createState() => _EcranDeBienvenuState();
+}
+
+class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
+  // gerer le defilement
+  final PageController _pageController = PageController();
+  bool _isLastPage = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color.fromARGB(255, 220, 244, 248),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            PageView(
+              controller: _pageController,
+              onPageChanged: (index){
+                setState(() {
+                  _isLastPage = index == 2;
+                });
+              },
+              children: const[
+                // widgets reutilisables
+                OnboardingPage(
+                  title: "Bienvenue",
+                  subtitle: "Connecte-toi avec tes camarades de ton campus et reste informé de tout ce qui se passe !",
+                  imagePath: 'assets/illustrations/delegueinfo_illustration.png',
+                ),
+                OnboardingPage(
+                  title: "Echange avec tes amis",
+                  subtitle: "Connecte-toi avec tes camarades et participe aux discussions",
+                  imagePath: 'assets/illustrations/chat_illustration.png',
+                ),
+                OnboardingPage(
+                  title: "Rejoins le mouvement",
+                  subtitle: "Consulte les annonces et événements de ton campus",
+                  imagePath: 'assets/illustrations/campus life.png',
+                ),
+              ],
+            ),
+
+            // le logo
+            Positioned(
+              top: 40,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Text(  
+                "Kademi",
+                style: TextStyle(
+                  color: KademiColors.bleuProfond,
+                  fontSize: 38,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              ),
+            ),
+
+            // petit point d'indication de page
+            Positioned(
+              bottom: 120,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: SmoothPageIndicator(
+                  controller: _pageController,
+                  count: 3,
+                  effect: WormEffect(
+                    activeDotColor: KademiColors.bleuProfond,
+                    dotColor: const Color.fromARGB(255, 255, 255, 255),
+                    dotHeight: 10,
+                    dotWidth: 12,
+                  ),
+                ),
+              ),
+            ),
+
+            // mes boutton
+            Positioned(
+              bottom: 30,
+              left: 30,
+              right: 30,
+              child: SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton(
+                  onPressed: (){
+                    // if(_isLastPage){
+                    //   Navigator.pushReplacement(
+                    //     context, MaterialPageRoute(builder: (context) => const ),
+                    //     );
+                    // } else {
+                      _pageController.nextPage(duration: const Duration(microseconds: 300), 
+                      curve: Curves.easeIn);
+                    // }
+                  }, 
+                  child: Text(
+                    _isLastPage? "Commencer" : "Suivant",
+                  ),
+                ),
+              )     
+            ),
+
+          ],
+
+        )
+      ),
+    );
+  }
+}
+
+
+class OnboardingPage
+ extends StatelessWidget {
+    final String title;
+    final String subtitle;
+    final String imagePath;
+
+  const OnboardingPage({
+    required this.title,
+    required this.subtitle,
+    required this.imagePath,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 30.0),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(height: 100),
+          Image.asset(imagePath, width: 250, height: 250),
+          const SizedBox(height: 40),
+          Text(
+            title,
+            style: const TextStyle(
+              color: KademiColors.bleuProfond,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              color: KademiColors.bleuMoyen,
+            ),
+          ),
+          const Spacer(),
+          const SizedBox(height: 80),
+        ],
+      ),
+    );
+  }
+}

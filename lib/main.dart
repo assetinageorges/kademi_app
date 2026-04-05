@@ -6,6 +6,7 @@ import 'package:json_theme/json_theme.dart';
 import 'firebase_options.dart';
 import 'package:provider/provider.dart';
 import 'data/providers/auth_provider.dart';
+import 'views/onboarding/ecran_de_bienvenu.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,9 +42,10 @@ class KademiApp extends StatelessWidget {
       title: 'Kademi',
       debugShowCheckedModeBanner: false,
       theme: theme,
-      home: const Scaffold(
-        body: Center(child: Text("🚀 Kademi : Firebase & Design OK !")),
-      ),
+      home: const EcranDeBienvenu(),
+      // home: const Scaffold(
+      //   body: Center(child: Text("🚀 Kademi : Firebase & Design OK !")),
+      // ),
     );
   }
 }

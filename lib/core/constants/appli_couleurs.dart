@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 class KademiColors {
   static const Color bleuProfond = Color(0xFF012169); 
   static const Color bleuMoyen = Color(0xFF94B0DA);    
-  static const Color bleuClair = Color.fromRGBO(230, 240, 255, 1);       
+  static const Color bleuClair = Color(0xFFF4FEFF);       
   static const Color bleuCyan = Color(0xFF00E5FF);
   // Couleurs de statut
   static const Color successColor = Color(0xFF00C853);

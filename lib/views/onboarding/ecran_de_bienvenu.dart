@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
-// import '../auth/login_screen.dart';
-
+import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
 class EcranDeBienvenu extends StatefulWidget {
   const EcranDeBienvenu({super.key});
 
@@ -95,14 +94,14 @@ class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
                 height: 55,
                 child: ElevatedButton(
                   onPressed: (){
-                    // if(_isLastPage){
-                    //   Navigator.pushReplacement(
-                    //     context, MaterialPageRoute(builder: (context) => const ),
-                    //     );
-                    // } else {
+                    if(_isLastPage){
+                      Navigator.pushReplacement(
+                        context, MaterialPageRoute(builder: (context) => const RoleUtilisteurscreen()),
+                        );
+                    } else {
                       _pageController.nextPage(duration: const Duration(microseconds: 300), 
                       curve: Curves.easeIn);
-                    // }
+                    }
                   }, 
                   child: Text(
                     _isLastPage? "Commencer" : "Suivant",

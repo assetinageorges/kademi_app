@@ -58,6 +58,7 @@ class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
                 "Kademi",
                 style: TextStyle(
                   color: KademiColors.bleuProfond,
+                  fontFamily: 'Poppins',
                   fontSize: 38,
                   fontWeight: FontWeight.w500,
                 ),
@@ -105,6 +106,7 @@ class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
                   }, 
                   child: Text(
                     _isLastPage? "Commencer" : "Suivant",
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               )     
@@ -145,6 +147,7 @@ class OnboardingPage
             title,
             style: const TextStyle(
               color: KademiColors.bleuProfond,
+              fontFamily: 'Poppins',
               fontSize: 24,
               fontWeight: FontWeight.bold,
             ),
@@ -154,6 +157,7 @@ class OnboardingPage
             subtitle,
             textAlign: TextAlign.center,
             style: const TextStyle(
+              fontFamily: 'Poppins',
               fontSize: 16,
               color: KademiColors.bleuMoyen,
             ),

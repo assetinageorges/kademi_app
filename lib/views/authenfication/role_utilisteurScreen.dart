@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/views/authenfication/register_screen.dart';
+
 class RoleUtilisteurscreen extends StatefulWidget {
   const RoleUtilisteurscreen({super.key});
 
@@ -20,14 +21,13 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
           padding: const EdgeInsets.all(30.0),
           child: Column(
             children: [
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(
-                  Icons.arrow_back_ios_new,
-                  color: KademiColors.bleuProfond,
-                ),
-              ),
-
+              // IconButton(
+              //   onPressed: () => Navigator.pop(context),
+              //   icon: const Icon(
+              //     Icons.arrow_back_ios_new,
+              //     color: KademiColors.bleuProfond,
+              //   ),
+              // ),
               const SizedBox(height: 20),
 
               const Center(
@@ -35,6 +35,7 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
                   "Quel est votre profil ?",
                   textAlign: TextAlign.center,
                   style: TextStyle(
+                    fontFamily: 'Poppins',
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     color: KademiColors.bleuProfond,
@@ -42,13 +43,17 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
                 ),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 5),
 
               const Center(
                 child: Text(
-                  "Dis-nous qui tu est pour\npersonnaliser ton interface",
+                  "Dis-nous qui tu est pour personnaliser ton interface",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: KademiColors.bleuMoyen),
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 16,
+                    color: KademiColors.bleuMoyen,
+                  ),
                 ),
               ),
               const SizedBox(height: 50),
@@ -67,7 +72,7 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
               RoleSelectionCarte(
                 title: "Institution",
                 description:
-                    "Ce profil concerne les écoles, faculté, département, bibliothèque...",
+                    "Les écoles, faculté, département, bibliothèque...",
                 isSelected: _selectedRole == "institution",
                 onTap: () {
                   setState(() {
@@ -93,11 +98,20 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: _selectedRole == null? null:(){
-                    Navigator.push(context, MaterialPageRoute(builder: (context)=> const RegisterScreen())
-                    );
-                  },
-                  child: const Text("Suivant"),
+                  onPressed: _selectedRole == null
+                      ? null
+                      : () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const RegisterScreen(),
+                            ),
+                          );
+                        },
+                  child: const Text(
+                    "Suivant",
+                    style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -167,6 +181,7 @@ class RoleSelectionCarte extends StatelessWidget {
                   Text(
                     title,
                     style: const TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
                       color: KademiColors.bleuProfond,
@@ -177,6 +192,7 @@ class RoleSelectionCarte extends StatelessWidget {
                   Text(
                     description,
                     style: const TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
                       color: KademiColors.bleuMoyen,

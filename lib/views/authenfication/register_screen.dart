@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+import 'package:kademi_app/views/authenfication/login_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -9,6 +10,7 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
@@ -58,25 +60,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 },
               ),
               SizedBox(height: 40),
-            ],
-          ),
-        ),
-      ),
-
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.all(30.0), // Pour l'éloigner des bords
-        child: SizedBox(
-          width: double.infinity,
-          height: 55,
-          child: ElevatedButton(
-            onPressed: () {
-              // Ici, on naviguera vers l'écran de Login final
-              // _showSuccessAndNavigate();
               SizedBox(
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    );
+                  },
                   child: Text(
                     "Valider",
                     style: TextStyle(
@@ -86,9 +79,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                 ),
-              );
-            },
-            child: const Text("Suivant", style: TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
           ),
         ),
       ),
@@ -123,35 +115,26 @@ Widget _buildHeader() {
     ),
   );
 }
-
 Widget _buildSelectField({
   required String label,
   required String hint,
   required IconData icon,
-  required VoidCallback onTap, // La fonction qui s'exécutera au clic
+  required VoidCallback onTap, 
 }) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
         label,
-        style: const TextStyle(
-          fontFamily: "Poppins",
-          fontWeight: FontWeight.w600,
-          color: KademiColors.bleuProfond,
-        ),
+        style: const TextStyle(fontFamily: "Poppins", fontWeight: FontWeight.w600, color: KademiColors.bleuProfond),
       ),
       const SizedBox(height: 8),
-
-      // InkWell pour rendre le tout cliquable avec un effet visuel
+      
       InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
-          ), // Taille gérée par le padding
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(15),
@@ -174,10 +157,7 @@ Widget _buildSelectField({
                 ),
               ),
 
-              const Icon(
-                Icons.keyboard_arrow_down,
-                color: KademiColors.bleuProfond,
-              ),
+              const Icon(Icons.keyboard_arrow_down, color: KademiColors.bleuProfond),
             ],
           ),
         ),

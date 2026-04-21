@@ -21,9 +21,8 @@ class AuthService {
         email: email,
         password: password,
       );
-      
       User? user = result.user;
-
+      
       if (user != null) {
         // Une fois le compte créé, on enregistre ses infos dans Firestore
         // On utilise l'UID de Firebase Auth comme ID de document
@@ -36,7 +35,7 @@ class AuthService {
     }
     return null;
   }
-
+  
   // 3. CONNEXION (Login)
   Future<User?> loginWithEmail(String email, String password) async {
     try {

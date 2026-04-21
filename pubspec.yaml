@@ -71,6 +71,7 @@ flutter:
     - assets/illustrations/campus life.png
     - assets/illustrations/chat_illustration.png
     - assets/illustrations/delegueinfo_illustration.png
+    - assets/logo/logoBlue.png
     #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

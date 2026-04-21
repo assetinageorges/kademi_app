@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/views/authenfication/login_screen.dart';
+import 'package:kademi_app/views/authenfication/signIn_screen.dart';
+import 'package:kademi_app/data/providers/auth_provider.dart';
+import 'package:provider/provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -10,8 +13,12 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  
+  String? _selectedUniversity;
+  String? _selectedDomain;
+  String? _selectedDepartement;
+  @override
   Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
       body: SafeArea(
@@ -32,30 +39,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
               const SizedBox(height: 40),
               _buildSelectField(
                 label: 'Université',
-                hint: 'Choisis ton université',
-                icon: Icons.scanner_outlined,
+                hint: _selectedUniversity ?? 'Choisis ton université',
+                icon: Icons.school_outlined,
                 onTap: () {
-                  print("Ouvrir la liste des universités");
+                  setState(() {
+                    _selectedUniversity= "Université de lomé";
+                  });
                   // Fonction à exécuter au clic
                 },
               ),
               SizedBox(height: 20),
               _buildSelectField(
                 label: "Domaine d'étude",
-                hint: "Choisis ton domaine",
-                icon: Icons.accessibility_rounded,
+                hint: _selectedDomain ?? "Choisis ton domaine",
+                icon: Icons.category_outlined,
                 onTap: () {
-                  print("Ouvrir la liste des domaines");
+                  setState(() {
+                    _selectedDomain="Science et technologie";
+                  });
                   // Fonction à exécuter au clic
                 },
               ),
               SizedBox(height: 20),
               _buildSelectField(
                 label: "Département",
-                hint: "Choisis ton département",
-                icon: Icons.agriculture_rounded,
+                hint: _selectedDepartement ?? "Choisis ton département",
+                icon: Icons.account_tree_outlined,
                 onTap: () {
-                  print("Ouvrir la liste des départements");
+                  setState(() {
+                    _selectedDepartement="Biologie";
+                  });
                   // Fonction à exécuter au clic
                 },
               ),
@@ -65,10 +78,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 height: 55,
                 child: ElevatedButton(
                   onPressed: () {
+                    if (_selectedUniversity!=null && _selectedDomain!=null){
+                      context.read<AuthProvider>().setAcademicInfo(
+                        university: _selectedUniversity!,
+                        domaine: _selectedDomain!,
+                        departement: _selectedDepartement ?? "Général",
+                      );
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                      MaterialPageRoute(builder: (context) => const SigninScreen()),
                     );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text("Choisis au moins ton université et ton domaine !")),
+                        );
+                    }
                   },
                   child: Text(
                     "Valider",

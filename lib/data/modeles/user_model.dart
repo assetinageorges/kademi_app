@@ -1,24 +1,26 @@
 enum UserRole { student, delegate, admin }
 
 class UserModel {
-  final String uid;           // l'ID unique de Firebase Auth
+  final String id;           // l'ID unique de Firebase Auth
   final String name;
   final String email;
   final String? photoUrl;
-  final String campus;        // ex: "Lomé", "Kara"
-  final String filiere;       // ex: "Génie Civil", "Médecine"
+  final String university;        // ex: "Lomé", "Kara"
+  final String domaine;       // ex: "Génie Civil", "Médecine"
+  final String departement;    
   final String niveau;        // ex: "Licence 1", "Master 2"
   final UserRole role;        // Le fameux rôle !
   final List<String> groups;  // Les IDs des groupes de chat auxquels il appartient
 
   UserModel({
-    required this.uid,
+    required this.id,
     required this.name,
     required this.email,
     this.photoUrl,
-    required this.campus,
-    required this.filiere,
-    required this.niveau,
+    required this.university,
+    required this.domaine,
+    required this.departement,
+    this.niveau="",
     this.role = UserRole.student, // Par défaut, tout le monde est étudiant
     this.groups = const [],
   });
@@ -26,12 +28,13 @@ class UserModel {
   // --- TRANSFORMATION : Firebase (JSON) -> Objet Dart ---
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
-      uid: map['uid'] ?? '',
+      id: map['id'] ?? '',
       name: map['name'] ?? '',
       email: map['email'] ?? '',
       photoUrl: map['photoUrl'],
-      campus: map['campus'] ?? '',
-      filiere: map['filiere'] ?? '',
+      university: map['campus'] ?? '',
+      domaine: map['domaine'] ?? '',
+      departement: map['departement'] ?? '',
       niveau: map['niveau'] ?? '',
       role: _parseRole(map['role']),
       groups: List<String>.from(map['groups'] ?? []),
@@ -41,12 +44,13 @@ class UserModel {
   // --- TRANSFORMATION : Objet Dart -> Firebase (JSON) ---
   Map<String, dynamic> toMap() {
     return {
-      'uid': uid,
+      'uid': id,
       'name': name,
       'email': email,
       'photoUrl': photoUrl,
-      'campus': campus,
-      'filiere': filiere,
+      'campus': university,
+      'domaine': domaine,
+      'departement': departement,
       'niveau': niveau,
       'role': role.name, // On stocke "student", "delegate", etc.
       'groups': groups,

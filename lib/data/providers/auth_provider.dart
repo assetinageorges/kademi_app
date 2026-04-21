@@ -15,6 +15,57 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isAuthenticated => _currentUser != null;
 
+  // variable pour l'inscription
+  String? _selectedUniversity;
+  String? _selectedDomain;
+  String? _selectedDepartement;
+
+  // Getters pour recuperer apres
+  String? get selectedUniversity => _selectedUniversity;
+  String? get selectedDomain => _selectedDomain;
+  String? get selectedDepartement => _selectedDepartement;
+  
+  //  Sauvegarder les infos academiques
+  void setAcademicInfo({
+    required String university,
+    required String domaine,
+    required String departement,
+  }) {
+    _selectedUniversity = university;
+    _selectedDomain = domaine;
+    _selectedDepartement=departement;
+
+    notifyListeners();
+  }
+
+  // CREATION DE COMPTE 
+  Future<void> registerComplete({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    _setLoading(true);
+    try {
+      final user = await _authService.loginWithEmail(email, password);
+      if (user != null){
+        UserModel userModel = UserModel(
+          id: user.uid,
+          name: name,
+          email: email,
+          university: _selectedUniversity ?? '',
+          domaine: _selectedDomain ?? '',
+          departement: _selectedDepartement ?? 'Général',
+        );
+        await _authService.registerWithEmail(email, password, userModel);
+      }
+    } catch(e){
+      rethrow;
+    } finally {
+      _setLoading(false);
+      notifyListeners();
+    }
+  }
+
   // 1. INITIALISATION (Vérifier si quelqu'un est déjà connecté)
   AuthProvider() {
     _checkCurrentUser();
@@ -56,4 +107,5 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = value;
     notifyListeners();
   }
+
 }

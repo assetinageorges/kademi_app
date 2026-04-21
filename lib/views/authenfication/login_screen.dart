@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
+import 'package:kademi_app/views/authenfication/signIn_screen.dart';
 import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -15,7 +16,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
 
-  
   @override
   Widget build(BuildContext context) {
     final authProvider = Provider.of<AuthProvider>(context);
@@ -133,21 +133,44 @@ class _LoginScreenState extends State<LoginScreen> {
                               Navigator.pushReplacementNamed(context, '/home');
                             },
                             child: authProvider.isLoading
-                                ? const CircularProgressIndicator(color: Colors.white)
+                                ? const CircularProgressIndicator(
+                                    color: Colors.white,
+                                  )
                                 : const Text("Se connecter"),
                           ),
                         ),
-
-                        const Expanded(child: SizedBox(height: 20)),
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text(
-                            "Pas encore de compte ? S'inscrire",
-                            style: TextStyle(
-                              color: KademiColors.bleuProfond,
-                              fontWeight: FontWeight.w600,
+                        SizedBox(height: 40),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text(
+                              "Pas encore de compte ? ",
+                              style: TextStyle(
+                                fontFamily: "Poppins",
+                                fontSize: 14,
+                                color: KademiColors.bleuMoyen,
+                              ),
                             ),
-                          ),
+                            GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const SigninScreen(),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                "S'inscrire",
+                                style: TextStyle(
+                                  fontFamily: "Poppins",
+                                  fontSize: 14,
+                                  color: Color.fromARGB(255, 5, 146, 161),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

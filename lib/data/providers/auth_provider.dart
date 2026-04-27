@@ -3,7 +3,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../modeles/user_model.dart';
 import '../services/auth_service.dart';
 
-
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
 
@@ -24,7 +23,7 @@ class AuthProvider extends ChangeNotifier {
   String? get selectedUniversity => _selectedUniversity;
   String? get selectedDomain => _selectedDomain;
   String? get selectedDepartement => _selectedDepartement;
-  
+
   //  Sauvegarder les infos academiques
   void setAcademicInfo({
     required String university,
@@ -33,12 +32,12 @@ class AuthProvider extends ChangeNotifier {
   }) {
     _selectedUniversity = university;
     _selectedDomain = domaine;
-    _selectedDepartement=departement;
+    _selectedDepartement = departement;
 
     notifyListeners();
   }
 
-  // CREATION DE COMPTE 
+  // CREATION DE COMPTE
   Future<void> registerComplete({
     required String name,
     required String email,
@@ -46,19 +45,23 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
-      final user = await _authService.loginWithEmail(email, password);
-      if (user != null){
-        UserModel userModel = UserModel(
-          id: user.uid,
-          name: name,
-          email: email,
-          university: _selectedUniversity ?? '',
-          domaine: _selectedDomain ?? '',
-          departement: _selectedDepartement ?? 'Général',
-        );
-        await _authService.registerWithEmail(email, password, userModel);
+      UserModel initialData = UserModel(
+        id: " ",
+        name: name,
+        email: email,
+        university: _selectedUniversity ?? " ",
+        domaine: _selectedDomain ?? '',
+        departement: _selectedDepartement ?? 'Général',
+      );
+      final user = await _authService.registerWithEmail(
+        email,
+        password,
+        initialData,
+      );
+      if (user == null) {
+        throw Exception("L'inscription a échoué. Veuillez réessayer.");
       }
-    } catch(e){
+    } catch (e) {
       rethrow;
     } finally {
       _setLoading(false);
@@ -66,7 +69,9 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 1. INITIALISATION (Vérifier si quelqu'un est déjà connecté)
+
+
+  // INITIALISATION (Vérifier si quelqu'un est déjà connecté)
   AuthProvider() {
     _checkCurrentUser();
   }
@@ -79,7 +84,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 2. FONCTION DE CONNEXION (Login)
+  // FONCTION DE CONNEXION (Login)
   Future<void> login(String email, String password) async {
     _setLoading(true);
     try {
@@ -95,7 +100,7 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // 3. FONCTION DE DÉCONNEXION (Logout)
+  // FONCTION DE DÉCONNEXION (Logout)
   Future<void> logout() async {
     await _authService.signOut();
     _currentUser = null;
@@ -107,5 +112,4 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = value;
     notifyListeners();
   }
-
 }

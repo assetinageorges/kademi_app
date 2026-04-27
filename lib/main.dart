@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:json_theme/json_theme.dart';
+import 'package:kademi_app/views/authenfication/login_screen.dart';
+import 'package:kademi_app/views/home/home_screen.dart';
+import 'package:kademi_app/views/onboarding/welcome.dart';
 import 'firebase_options.dart';
 import 'package:provider/provider.dart';
 import 'data/providers/auth_provider.dart';
@@ -41,8 +44,14 @@ class KademiApp extends StatelessWidget {
     return MaterialApp(
       title: 'Kademi',
       debugShowCheckedModeBanner: false,
+      initialRoute: "/",
+      routes: {
+        "/":(context)=> const EcranDeBienvenu(),
+        "/welcome":(context)=> const WelcomeScreen(),
+        "/login":(context)=> const LoginScreen(),
+        "/home":(context)=> const HomeScreen(),
+      },
       theme: theme,
-      home: const EcranDeBienvenu(),
       // home: const Scaffold(
       //   body: Center(child: Text("🚀 Kademi : Firebase & Design OK !")),
       // ),

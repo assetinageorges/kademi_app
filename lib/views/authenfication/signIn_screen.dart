@@ -1,8 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:provider/provider.dart';
+import '../../views/home/home_screen.dart';
 
 class SigninScreen extends StatefulWidget {
   const SigninScreen({super.key});
@@ -77,6 +79,9 @@ class _SigninScreenState extends State<SigninScreen> {
                     try {
                       await context.read<AuthProvider>(). registerComplete(name: _nomController.text.trim(), email: _emailController.text.trim(), password: _passwordController.text.trim());
 
+                    if(mounted){
+                      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false);
+                    }
                     } catch (e){
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
@@ -85,6 +90,7 @@ class _SigninScreenState extends State<SigninScreen> {
                       );
                     }
                   },
+                  
                   style: ElevatedButton.styleFrom(
                     backgroundColor: KademiColors.bleuProfond,
                     padding: const EdgeInsets.symmetric(
@@ -95,7 +101,9 @@ class _SigninScreenState extends State<SigninScreen> {
                       borderRadius: BorderRadius.circular(30),
                     ),
                   ),
-                  child: const Text(
+                  child: authProvider.isLoading
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  :const Text(
                     "S'inscrire",
                     style: TextStyle(
                       fontSize: 16,
@@ -105,34 +113,6 @@ class _SigninScreenState extends State<SigninScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 20),
-              // SizedBox(
-              //   width: double.infinity,
-              //   height: 55,
-              //   child: ElevatedButton(
-              //     onPressed: () {
-              //       // Logique de connexion à implémenter
-              //     },
-              //     style: ElevatedButton.styleFrom(
-              //       backgroundColor: KademiColors.bleuProfond,
-              //       padding: const EdgeInsets.symmetric(
-              //         horizontal: 100,
-              //         vertical: 15,
-              //       ),
-              //       shape: RoundedRectangleBorder(
-              //         borderRadius: BorderRadius.circular(30),
-              //       ),
-              //     ),
-              //     child: const Text(
-              //       "S'inscrire",
-              //       style: TextStyle(
-              //         fontSize: 16,
-              //         color: Colors.white,
-              //         fontWeight: FontWeight.bold,
-              //       ),
-              //     ),
-              //   ),
-              // ),
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -219,14 +199,14 @@ Widget _buildSignInTextField({
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 25, vertical: 22),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
           color: KademiColors.bleuProfond.withOpacity(0.1),
           width: 2.0,
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: KademiColors.bleuCyan, width: 2.0),
       ),
     ),

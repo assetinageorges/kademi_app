@@ -14,15 +14,20 @@ class AuthService {
   Stream<User?> get userStream => _auth.authStateChanges();
 
   //INSCRIPTION
-  Future<User?> registerWithEmail(String email, String password, UserModel userData) async {
+  Future<User?> registerWithEmail(
+    String email,
+    String password,
+    UserModel userData,
+  ) async {
     try {
+      print("Tentative d'inscription pour : $email avec le pass : $password");
+
       // Création du compte dans Firebase Auth
       UserCredential result = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
+        email: email.trim(),
+        password: password.trim(),
       );
       User? user = result.user;
-      
       if (user != null) {
         // Une fois le compte créé, on enregistre ses infos dans Firestore
         // On utilise l'UID de Firebase Auth comme ID de document
@@ -35,13 +40,29 @@ class AuthService {
     }
     return null;
   }
-  
+
+  Future<void> updateAdditionalInfo(
+    String uid,
+    String niveau,
+    String? photoUrl,
+  ) async {
+    try {
+      await _db.collection("users").doc(uid).update({
+        'niveau': niveau,
+        'photoUrl': photoUrl,
+      });
+    } catch (e) {
+      print("Erreur lors de la mise à jour Firestore : $e");
+      rethrow;
+    }
+  }
+
   // 3. CONNEXION (Login)
   Future<User?> loginWithEmail(String email, String password) async {
     try {
       UserCredential result = await _auth.signInWithEmailAndPassword(
-        email: email, 
-        password: password
+        email: email,
+        password: password,
       );
       return result.user;
     } catch (e) {

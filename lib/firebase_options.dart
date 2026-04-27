@@ -85,4 +85,5 @@ class DefaultFirebaseOptions {
     storageBucket: 'kademi-app.firebasestorage.app',
     measurementId: 'G-QQTRQ5ZXKY',
   );
+
 }

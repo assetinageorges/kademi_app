@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kademi_app/views/onboarding/welcome.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
@@ -45,6 +46,7 @@ class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
                   subtitle: "Consulte les annonces et événements de ton campus",
                   imagePath: 'assets/illustrations/campus life.png',
                 ),
+
               ],
             ),
 
@@ -97,7 +99,7 @@ class _EcranDeBienvenuState extends State<EcranDeBienvenu> {
                   onPressed: (){
                     if(_isLastPage){
                       Navigator.pushReplacement(
-                        context, MaterialPageRoute(builder: (context) => const RoleUtilisteurscreen()),
+                        context, MaterialPageRoute(builder: (context) => const WelcomeScreen()),
                         );
                     } else {
                       _pageController.nextPage(duration: const Duration(microseconds: 300), 

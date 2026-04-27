@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/views/authenfication/register_screen.dart';
+import 'package:kademi_app/views/home/home_screen.dart';
 
 class RoleUtilisteurscreen extends StatefulWidget {
   const RoleUtilisteurscreen({super.key});

@@ -123,20 +123,32 @@ class _LoginScreenState extends State<LoginScreen> {
                                   emailController.text.trim(),
                                   passwordController.text.trim(),
                                 );
+                                if(mounted){
+                                  Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
+                                }
                               } catch (e) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text("Erreur : ${e.toString()}"),
-                                  ),
-                                );
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text("Erreur : ${e.toString()}"),
+                                      backgroundColor: KademiColors.errorColor,
+                                    ),
+                                  );
+                                }
                               }
-                              Navigator.pushReplacementNamed(context, '/home');
+                              
                             },
                             child: authProvider.isLoading
                                 ? const CircularProgressIndicator(
+                                    backgroundColor: KademiColors.bleuProfond,
                                     color: Colors.white,
                                   )
-                                : const Text("Se connecter"),
+                                : const Text("Se connecter",
+                                    style: TextStyle(
+                                      fontFamily: "Poppins",
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                    )),
                           ),
                         ),
                         SizedBox(height: 40),
@@ -205,13 +217,13 @@ Widget _buildLoginextField({
       contentPadding: const EdgeInsets.symmetric(horizontal: 25, vertical: 22),
 
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
           color: KademiColors.bleuProfond.withOpacity(0.1),
         ),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: KademiColors.bleuCyan, width: 2),
       ),
     ),

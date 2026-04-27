@@ -42,7 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
-              
+
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -130,7 +130,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(15),
                         ),
                       ),
-                      onPressed: () {},
+                      onPressed: () async{
+                        try{
+                          await context.read<AuthProvider>().selectNiveau(_selectedNiveau!);
+                          if (Navigator.canPop(context)) {
+                            Navigator.pop(context);
+                          }
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text("Erreur : ${e.toString()}"),
+                              backgroundColor: KademiColors.errorColor,
+                            ),
+                          );
+                        }
+                      },
                       child: const Text(
                         "Confirmer",
                         style: TextStyle(
@@ -147,8 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         color: KademiColors.bleuProfond,
                         fontFamily: "Poppins",
-
-                        ),
+                      ),
                     ),
                   ),
                 ],

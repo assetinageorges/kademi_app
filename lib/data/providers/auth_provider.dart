@@ -69,8 +69,21 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-
-
+Future<void> selectNiveau(String niveauChoisi) async{
+  if (_currentUser == null) return;
+  try {
+    _isLoading=true;
+    notifyListeners();
+    await _authService.updateAdditionalInfo(_currentUser!.id, niveauChoisi, _currentUser!.photoUrl);
+    _currentUser=_currentUser!.copyWith(niveau: niveauChoisi);
+    _isLoading = false;
+    notifyListeners();
+    } catch (e){
+      _isLoading=false;
+      notifyListeners(); 
+      rethrow;
+  }
+}
   // INITIALISATION (Vérifier si quelqu'un est déjà connecté)
   AuthProvider() {
     _checkCurrentUser();

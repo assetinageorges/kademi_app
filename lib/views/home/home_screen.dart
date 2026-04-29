@@ -5,13 +5,11 @@ import '../../data/providers/auth_provider.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
-
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
-
 class _HomeScreenState extends State<HomeScreen> {
-  String? _selectedNiveau; // Variable pour stocker le niveau sélectionné
+  String? _selectedNiveau;
 
   @override
   void initState() {
@@ -26,7 +24,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final user = authProvider.currentUser;
 
     if (user != null && (user.niveau == null || user.niveau!.isEmpty)) {
-      // Afficher le modal pour choisir le niveau
       _showOnboardingDialog(user.name);
     }
   }
@@ -36,13 +33,15 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       barrierDismissible: false,
       builder: (BuildContext context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
+        // On utilise un Consumer pour que le modal se mette à jour quand la photo est uploadée
+        return Consumer<AuthProvider>(
+          builder: (context, authProvider, child) {
+            final user = authProvider.currentUser;
+
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(15),
               ),
-
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -55,26 +54,39 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      CircleAvatar(
-                        radius: 45,
-                        backgroundColor: Colors.grey[200],
-                        child: const Icon(
-                          Icons.person,
-                          size: 50,
-                          color: Colors.grey,
+                  
+                  // Section Photo de profil
+                  GestureDetector(
+                    onTap: () => authProvider.updateProfilePhoto(),
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        CircleAvatar(
+                          radius: 45,
+                          backgroundColor: Colors.grey[200],
+                          backgroundImage: (user?.photoUrl != null && user!.photoUrl!.isNotEmpty)
+                              ? NetworkImage(user.photoUrl!)
+                              : null,
+                          child: (user?.photoUrl == null || user!.photoUrl!.isEmpty)
+                              ? const Icon(Icons.person, size: 50, color: Colors.grey)
+                              : null,
                         ),
-                      ),
-                      const CircleAvatar(
-                        radius: 14,
-                        backgroundColor: Color(0xFF1A237E),
-                        child: Icon(Icons.edit, size: 16, color: Colors.white),
-                      ),
-                    ],
+                        const CircleAvatar(
+                          radius: 14,
+                          backgroundColor: KademiColors.bleuProfond,
+                          child: Icon(Icons.edit, size: 16, color: Colors.white),
+                        ),
+                        if (authProvider.isLoading)
+                          const Positioned.fill(
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: KademiColors.bleuClair,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
+                  
                   const SizedBox(height: 16),
                   Text(
                     name,
@@ -85,6 +97,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+                  
+                  // Menu déroulant pour le Niveau
                   DropdownButtonFormField<String>(
                     value: _selectedNiveau,
                     decoration: InputDecoration(
@@ -92,47 +106,36 @@ class _HomeScreenState extends State<HomeScreen> {
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
-                    items:
-                        [
-                          "Licence 1",
-                          "Licence 2",
-                          "Licence 3",
-                          "Master 1",
-                          "Master 2",
-                        ].map((String niveau) {
-                          return DropdownMenuItem(
-                            value: niveau,
-                            child: Text(
-                              niveau,
-                              style: const TextStyle(fontFamily: "Poppins"),
-                            ),
-                          );
-                        }).toList(),
+                    items: ["Licence 1", "Licence 2", "Licence 3", "Master 1", "Master 2"]
+                        .map((String niveau) {
+                      return DropdownMenuItem(
+                        value: niveau,
+                        child: Text(niveau, style: const TextStyle(fontFamily: "Poppins")),
+                      );
+                    }).toList(),
                     onChanged: (value) {
-                      setModalState(() {
+                      setState(() {
                         _selectedNiveau = value;
                       });
                     },
                   ),
                   const SizedBox(height: 30),
+                  
+                  // Bouton Confirmer
                   SizedBox(
                     width: double.infinity,
                     height: 55,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: KademiColors.bleuProfond,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                       ),
-                      onPressed: () async{
-                        try{
-                          await context.read<AuthProvider>().selectNiveau(_selectedNiveau!);
+                      onPressed: () async {
+                        if (_selectedNiveau == null) return;
+                        try {
+                          await authProvider.selectNiveau(_selectedNiveau!);
                           if (Navigator.canPop(context)) {
                             Navigator.pop(context);
                           }
@@ -147,21 +150,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                       child: const Text(
                         "Confirmer",
-                        style: TextStyle(
-                          color: KademiColors.bleuClair,
-                          fontFamily: "Poppins",
-                        ),
+                        style: TextStyle(color: Colors.white, fontFamily: "Poppins"),
                       ),
                     ),
                   ),
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () => Navigator.pop(context),
                     child: const Text(
                       "Plus tard",
-                      style: TextStyle(
-                        color: KademiColors.bleuProfond,
-                        fontFamily: "Poppins",
-                      ),
+                      style: TextStyle(color: KademiColors.bleuProfond, fontFamily: "Poppins"),
                     ),
                   ),
                 ],
@@ -173,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
@@ -187,16 +185,10 @@ class _HomeScreenState extends State<HomeScreen> {
             color: KademiColors.bleuProfond,
           ),
         ),
-        actions: [
-          Icon(
-            Icons.description_outlined,
-            color: const Color.fromARGB(255, 11, 35, 70),
-          ),
+        actions: const [
+          Icon(Icons.description_outlined, color: KademiColors.bleuProfond),
           SizedBox(width: 15),
-          Icon(
-            Icons.notifications_none,
-            color: const Color.fromARGB(255, 16, 55, 112),
-          ),
+          Icon(Icons.notifications_none, color: KademiColors.bleuProfond),
           SizedBox(width: 15),
         ],
       ),
@@ -210,36 +202,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
                 fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 15,
-                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(
-                    color: const Color.fromARGB(255, 1, 32, 105),
-                    width: 1.0,
-                  ),
+                  borderSide: const BorderSide(color: KademiColors.bleuProfond, width: 1.0),
                 ),
               ),
             ),
             const SizedBox(height: 20),
+            // Tes containers gris pour le contenu à venir
             Container(
               height: 150,
               width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(15),
-              ),
+              decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(15)),
             ),
             const SizedBox(height: 20),
             Container(
               height: 250,
               width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(15),
-              ),
+              decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(15)),
             ),
           ],
         ),
@@ -249,23 +230,11 @@ class _HomeScreenState extends State<HomeScreen> {
         type: BottomNavigationBarType.fixed,
         selectedItemColor: KademiColors.bleuProfond,
         unselectedItemColor: KademiColors.bleuMoyen,
-        items: [
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.home),
-            label: "Accueil",
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.chat_sharp),
-            label: "Messagerie",
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.celebration),
-            label: "Events",
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.person),
-            label: "Profil",
-          ),
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Accueil"),
+          BottomNavigationBarItem(icon: Icon(Icons.chat_sharp), label: "Messagerie"),
+          BottomNavigationBarItem(icon: Icon(Icons.celebration), label: "Events"),
+          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profil"),
         ],
       ),
     );

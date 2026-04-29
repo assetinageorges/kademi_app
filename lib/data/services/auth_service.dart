@@ -2,16 +2,18 @@
 // Enregistrer les infos du UserModel dans Firestore juste après l'inscription.
 // Gérer la déconnexion.
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../modeles/user_model.dart';
 
 class AuthService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final SupabaseClient _supabase = Supabase.instance.client;
+  Stream<AuthState> get AuthStateStream =>
+      _supabase.auth.onAuthStateChange;
 
   //detect les changements d'état (Connecté / Déconnecté)
-  Stream<User?> get userStream => _auth.authStateChanges();
+  Stream<User?> get userStream =>
+      _supabase.auth.onAuthStateChange.map((event) => event.session?.user);
 
   //INSCRIPTION
   Future<User?> registerWithEmail(
@@ -22,17 +24,19 @@ class AuthService {
     try {
       print("Tentative d'inscription pour : $email avec le pass : $password");
 
-      // Création du compte dans Firebase Auth
-      UserCredential result = await _auth.createUserWithEmailAndPassword(
+      // Création du compte dans supabase Auth
+      final AuthResponse result = await _supabase.auth.signUp(
         email: email.trim(),
         password: password.trim(),
       );
-      User? user = result.user;
+      final User? user = result.user;
       if (user != null) {
-        // Une fois le compte créé, on enregistre ses infos dans Firestore
-        // On utilise l'UID de Firebase Auth comme ID de document
-        await _db.collection('users').doc(user.uid).set(userData.toMap());
-        return user;
+        final profilData = userData.copyWith(id: user.id).toMap();
+        // Enregistrement des infos supplémentaires dans la table "profiles" de Supabase
+        await _supabase
+            .from('profiles')
+            .insert(profilData);
+            return user;
       }
     } catch (e) {
       print("Erreur Inscription: ${e.toString()}");
@@ -41,26 +45,27 @@ class AuthService {
     return null;
   }
 
+// MISE À JOUR DU PROFIL (Niveau & Photo)
   Future<void> updateAdditionalInfo(
     String uid,
     String niveau,
     String? photoUrl,
   ) async {
     try {
-      await _db.collection("users").doc(uid).update({
+      await _supabase.from('profiles').update({
         'niveau': niveau,
         'photoUrl': photoUrl,
-      });
+      }).eq('id', uid);
     } catch (e) {
       print("Erreur lors de la mise à jour Firestore : $e");
       rethrow;
     }
   }
 
-  // 3. CONNEXION (Login)
+  // CONNEXION (Login)
   Future<User?> loginWithEmail(String email, String password) async {
     try {
-      UserCredential result = await _auth.signInWithEmailAndPassword(
+      final AuthResponse result = await _supabase.auth.signInWithPassword(
         email: email,
         password: password,
       );
@@ -71,21 +76,23 @@ class AuthService {
     }
   }
 
-  // 4. RÉCUPÉRER LES INFOS DE L'UTILISATEUR (Profil Firestore)
+  // RÉCUPÉRER LES INFOS DE L'UTILISATEUR (Profil Firestore)
   Future<UserModel?> getUserData(String uid) async {
     try {
-      DocumentSnapshot doc = await _db.collection('users').doc(uid).get();
-      if (doc.exists) {
-        return UserModel.fromMap(doc.data() as Map<String, dynamic>);
-      }
+      final data = await _supabase
+        .from('profiles')
+        .select()
+        .eq('id', uid)
+        .single();
+      return UserModel.fromMap(data);
     } catch (e) {
       print("Erreur Récupération Profil: ${e.toString()}");
+      return null;
     }
-    return null;
   }
 
-  // 5. DÉCONNEXION
+  // DÉCONNEXION
   Future<void> signOut() async {
-    await _auth.signOut();
+    await _supabase.auth.signOut();
   }
 }

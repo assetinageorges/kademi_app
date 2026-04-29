@@ -1,3 +1,5 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 enum UserRole { student, delegate, admin }
 
 class UserModel {
@@ -10,8 +12,7 @@ class UserModel {
   final String departement;
   final String? niveau; // ex: "Licence 1", "Master 2"
   final UserRole role; // Le fameux rôle !
-  final List<String>
-  groups; // Les IDs des groupes de chat auxquels il appartient
+  final List<String>groups; // Les IDs des groupes de chat auxquels il appartient
 
   UserModel({
     required this.id,
@@ -32,6 +33,11 @@ class UserModel {
     String? email,
     String? niveau,
     String? photoUrl,
+    String? university,
+    String? domaine,
+    String? departement,
+    UserRole? role,
+    List<String>? groups,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -39,36 +45,41 @@ class UserModel {
       email: email ?? this.email,
       niveau: niveau ?? this.niveau,
       photoUrl: photoUrl ?? this.photoUrl,
-      university: this.university,
-      domaine: this.domaine,
-      departement: this.departement,
+      university: university ?? this.university,
+      domaine: domaine ?? this.domaine,
+      departement: departement ?? this.departement,
+      role: role ?? this.role,
+      groups: groups ?? this.groups,
     );
   }
 
-  // --- TRANSFORMATION : Firebase (JSON) -> Objet Dart ---
+  // --- TRANSFORMATION : supabase (JSON) -> Objet Dart ---
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
       id: map['id'] ?? '',
       name: map['name'] ?? '',
       email: map['email'] ?? '',
       photoUrl: map['photoUrl'],
-      university: map['campus'] ?? '',
+      university: map['university'] ?? '',
       domaine: map['domaine'] ?? '',
       departement: map['departement'] ?? '',
       niveau: map['niveau'] ?? '',
-      role: _parseRole(map['role']),
+      role: UserRole.values.firstWhere(
+        (e) => e.name == map['role'],
+        orElse: () => UserRole.student,
+      ),
       groups: List<String>.from(map['groups'] ?? []),
     );
   }
 
-  // --- TRANSFORMATION : Objet Dart -> Firebase (JSON) ---
+  // --- TRANSFORMATION : Objet Dart -> supabase (JSON) ---
   Map<String, dynamic> toMap() {
     return {
-      'uid': id,
+      'id': id,
       'name': name,
       'email': email,
       'photoUrl': photoUrl,
-      'campus': university,
+      'university': university,
       'domaine': domaine,
       'departement': departement,
       'niveau': niveau,

@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:provider/provider.dart';
 import '../../views/home/home_screen.dart';
+import '../widgets-reutile/show_error.dart';
 
 class SigninScreen extends StatefulWidget {
   const SigninScreen({super.key});
@@ -74,23 +74,56 @@ class _SigninScreenState extends State<SigninScreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed:authProvider.isLoading
-                  ? null: () async{
-                    try {
-                      await context.read<AuthProvider>(). registerComplete(name: _nomController.text.trim(), email: _emailController.text.trim(), password: _passwordController.text.trim());
+                  onPressed: authProvider.isLoading
+                      ? null
+                      : () async {
+                          final name = _nomController.text.trim();
+                          final email = _emailController.text.trim();
+                          final pass = _passwordController.text.trim();
+                          final passConfirm = _passwordValController.text
+                              .trim();
+                          if (name.isEmpty ||
+                              email.isEmpty ||
+                              pass.isEmpty ||
+                              passConfirm.isEmpty) {
+                              SnackbarUtils.showError(context, "Veuillez remplir tous les champs");
+                            return;
+                          }
+                          if (pass != passConfirm) {
+                            SnackbarUtils.showError(context, "Les mots de passe ne correspondent pas");
+                            return;
+                          }
+                          if (pass != passConfirm) {
+                            SnackbarUtils.showError(context, "Le mot de passe de confirmation ne correspond pas");
+                            return;
+                          }
+                          if (pass.length < 6) {
+                            SnackbarUtils.showError(context, "Le mot de passe doit faire au moins 6 caractères");
+                            return;
+                          }
+                          try {
+                            await context.read<AuthProvider>().registerComplete(
+                              name: name,
+                              email: email,
+                              password: pass,
+                            );
 
-                    if(mounted){
-                      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => const HomeScreen()), (route) => false);
-                    }
-                    } catch (e){
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Erreur : ${e.toString()}"),
-                        ),
-                      );
-                    }
-                  },
-                  
+                            if (mounted) {
+                              Navigator.pushAndRemoveUntil(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const HomeScreen(),
+                                ),
+                                (route) => false,
+                              );
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              SnackbarUtils.showError(context, e.toString());
+                            }
+                          }
+                        },
+
                   style: ElevatedButton.styleFrom(
                     backgroundColor: KademiColors.bleuProfond,
                     padding: const EdgeInsets.symmetric(
@@ -102,15 +135,22 @@ class _SigninScreenState extends State<SigninScreen> {
                     ),
                   ),
                   child: authProvider.isLoading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  :const Text(
-                    "S'inscrire",
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: KademiColors.bleuClair,
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text(
+                          "S'inscrire",
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 20),
@@ -129,7 +169,9 @@ class _SigninScreenState extends State<SigninScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (context) => const LoginScreen()),
+                        MaterialPageRoute(
+                          builder: (context) => const LoginScreen(),
+                        ),
                       );
                     },
                     child: const Text(
@@ -142,9 +184,8 @@ class _SigninScreenState extends State<SigninScreen> {
                       ),
                     ),
                   ),
-                ]
-               ),
-
+                ],
+              ),
             ],
           ),
         ),

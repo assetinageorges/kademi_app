@@ -123,8 +123,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   emailController.text.trim(),
                                   passwordController.text.trim(),
                                 );
-                                if(mounted){
-                                  Navigator.pushNamedAndRemoveUntil(context, "/home", (route) => false);
+                                if (mounted) {
+                                  Navigator.pushNamedAndRemoveUntil(
+                                    context,
+                                    "/home",
+                                    (route) => false,
+                                  );
                                 }
                               } catch (e) {
                                 if (mounted) {
@@ -136,19 +140,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                   );
                                 }
                               }
-                              
                             },
                             child: authProvider.isLoading
                                 ? const CircularProgressIndicator(
                                     backgroundColor: KademiColors.bleuProfond,
                                     color: Colors.white,
                                   )
-                                : const Text("Se connecter",
+                                : const Text(
+                                    "Se connecter",
                                     style: TextStyle(
                                       fontFamily: "Poppins",
                                       fontSize: 20,
                                       fontWeight: FontWeight.bold,
-                                    )),
+                                    ),
+                                  ),
                           ),
                         ),
                         SizedBox(height: 40),

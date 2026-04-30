@@ -7,7 +7,7 @@ import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
-  final SupabaseClient _supabase = Supabase.instance.client; // 
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   UserModel? _currentUser;
   bool _isLoading = false;

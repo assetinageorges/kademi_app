@@ -22,7 +22,7 @@ class AuthService {
     UserModel userData,
   ) async {
     try {
-      print("Tentative d'inscription pour : $email avec le pass : $password");
+      print("Tentative d'inscription pour : $email avec le pass : $password ${userData.university} ${userData.domaine} ${userData.departement}");
 
       // Création du compte dans supabase Auth
       final AuthResponse result = await _supabase.auth.signUp(

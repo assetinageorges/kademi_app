@@ -150,7 +150,7 @@ class RoleSelectionCarte extends StatelessWidget {
               : Colors.white,
           borderRadius: BorderRadius.circular(15),
           border: Border.all(
-            color: isSelected ? KademiColors.successColor : Colors.transparent,
+            color: isSelected ? KademiColors.succes : Colors.transparent,
             width: 2,
           ),
           // boxShadow: [

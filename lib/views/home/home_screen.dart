@@ -132,8 +132,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         backgroundColor: KademiColors.bleuProfond,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                       ),
-                      onPressed: () async {
-                        if (_selectedNiveau == null) return;
+                      onPressed: _selectedNiveau == null || authProvider.isLoading 
+                        ? null
+                        :()async {
                         try {
                           await authProvider.selectNiveau(_selectedNiveau!);
                           if (Navigator.canPop(context)) {
@@ -143,7 +144,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text("Erreur : ${e.toString()}"),
-                              backgroundColor: KademiColors.errorColor,
+                              backgroundColor: KademiColors.erreur,
                             ),
                           );
                         }

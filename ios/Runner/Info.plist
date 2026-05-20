@@ -67,4 +67,10 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
+
+<key>NSPhotoLibraryUsageDescription</key>
+<string>Kademi a besoin d'accéder à votre galerie pour votre photo de profil.</string>
+<key>NSCameraUsageDescription</key>
+<string>Kademi a besoin d'accéder à votre appareil photo.</string>
+
 </plist>

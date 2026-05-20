@@ -135,7 +135,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text("Erreur : ${e.toString()}"),
-                                      backgroundColor: KademiColors.errorColor,
+                                      backgroundColor: KademiColors.erreur,
                                     ),
                                   );
                                 }

@@ -1,7 +1,9 @@
+// auth_provider.dart
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'; // 
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/user_model.dart';
 import '../services/auth_service.dart';
 
@@ -16,13 +18,29 @@ class AuthProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   bool get isAuthenticated => _currentUser != null;
 
+  // Infos académiques temporaires (onboarding multi-étapes)
   String? _selectedUniversity;
   String? _selectedDomain;
   String? _selectedDepartement;
+  RoleUtilisateur _selectedRole = RoleUtilisateur.etudiant; // ✅ rôle ajouté
 
   String? get selectedUniversity => _selectedUniversity;
   String? get selectedDomain => _selectedDomain;
   String? get selectedDepartement => _selectedDepartement;
+  RoleUtilisateur get selectedRole => _selectedRole;
+
+  // ✅ Constructeur safe — pas d'async non awaité
+  AuthProvider() {
+    _initialiser();
+  }
+
+  Future<void> _initialiser() async {
+    final sessionUser = _supabase.auth.currentUser;
+    if (sessionUser != null) {
+      _currentUser = await _authService.obtenirProfil(sessionUser.id);
+      notifyListeners();
+    }
+  }
 
   void setAcademicInfo({
     required String university,
@@ -35,7 +53,13 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- INSCRIPTION COMPLÈTE ---
+  // ✅ Setter pour le rôle (écran role_selection)
+  void setRole(RoleUtilisateur role) {
+    _selectedRole = role;
+    notifyListeners();
+  }
+
+  // ── INSCRIPTION ────────────────────────────────────
   Future<void> registerComplete({
     required String name,
     required String email,
@@ -43,23 +67,24 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
-      UserModel initialData = UserModel(
-        id: "", // Sera défini par l'ID d'authentification dans AuthService
+      final UserModel donneesInitiales = UserModel(
+        id: '',
         name: name,
         email: email,
-        university: _selectedUniversity ?? "",
+        university: _selectedUniversity ?? '',
         domaine: _selectedDomain ?? '',
         departement: _selectedDepartement ?? 'Général',
+        role: _selectedRole, // ✅ rôle transmis
       );
-      
-      final user = await _authService.registerWithEmail(
+
+      final user = await _authService.inscrireAvecEmail(
         email,
         password,
-        initialData,
+        donneesInitiales,
       );
-      
+
       if (user != null) {
-        _currentUser = await _authService.getUserData(user.id);
+        _currentUser = await _authService.obtenirProfil(user.id);
         notifyListeners();
       } else {
         throw Exception("L'inscription a échoué.");
@@ -71,15 +96,31 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // --- MISE À JOUR DU NIVEAU ---
+  // ── CONNEXION ──────────────────────────────────────
+  Future<void> login(String email, String password) async {
+    _setLoading(true);
+    try {
+      final user = await _authService.connecterAvecEmail(email, password);
+      if (user != null) {
+        _currentUser = await _authService.obtenirProfil(user.id);
+        notifyListeners();
+      }
+    } catch (e) {
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // ── MISE À JOUR DU NIVEAU ──────────────────────────
   Future<void> selectNiveau(String niveauChoisi) async {
     if (_currentUser == null) return;
+    _setLoading(true);
     try {
-      _setLoading(true);
-      await _authService.updateAdditionalInfo(
-        _currentUser!.id, 
-        niveauChoisi, 
-        _currentUser!.photoUrl
+      await _authService.mettreAJourProfil(
+        _currentUser!.id,
+        niveau: niveauChoisi,
+        photoUrl:  _currentUser!.photoUrl,
       );
       _currentUser = _currentUser!.copyWith(niveau: niveauChoisi);
       notifyListeners();
@@ -90,86 +131,61 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // --- MISE À JOUR DE LA PHOTO (Supabase Storage) ---
+  // ── PHOTO DE PROFIL ────────────────────────────────
   Future<void> updateProfilePhoto() async {
     final picker = ImagePicker();
-    final XFile? pickedFile = await picker.pickImage(
-      source: ImageSource.gallery, 
-      imageQuality: 50
+    final XFile? fichier = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 50,
     );
 
-    if (pickedFile != null && _currentUser != null) {
-      try {
-        _setLoading(true);
-        File file = File(pickedFile.path);
-        
-        // Nom de fichier unique pour le bucket 'avatars'
-        final String fileName = '${_currentUser!.id}/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        
-        // 1. Upload dans le bucket 'avatars' 
-        await _supabase.storage.from('avatars').upload(
-          fileName, 
-          file,
-          fileOptions: const FileOptions(upsert: true),
-        );
+    if (fichier == null || _currentUser == null) return;
 
-        // 2. Récupérer l'URL publique
-        final String newPhotoUrl = _supabase.storage.from('avatars').getPublicUrl(fileName);
-
-        // 3. Mettre à jour la base de données SQL
-        await _authService.updateAdditionalInfo(
-          _currentUser!.id, 
-          _currentUser!.niveau ?? "", 
-          newPhotoUrl
-        );
-
-        _currentUser = _currentUser!.copyWith(photoUrl: newPhotoUrl);
-        notifyListeners();
-      } catch (e) {
-        rethrow;
-      } finally {
-        _setLoading(false);
-      }
-    }
-  }
-
-  // --- INITIALISATION (Vérification de session) ---
-  AuthProvider() {
-    _checkCurrentUser();
-  }
-
-  Future<void> _checkCurrentUser() async {
-    final sessionUser = _supabase.auth.currentUser;
-    if (sessionUser != null) {
-      _currentUser = await _authService.getUserData(sessionUser.id);
-      notifyListeners();
-    }
-  }
-
-  // --- CONNEXION ---
-  Future<void> login(String email, String password) async {
     _setLoading(true);
     try {
-      final user = await _authService.loginWithEmail(email, password);
-      if (user != null) {
-        _currentUser = await _authService.getUserData(user.id);
-        notifyListeners();
-      }
+      final String nomFichier = '${_currentUser!.id}/profile_picture.jpg';
+
+      await _supabase.storage
+          .from('avatars')
+          .upload(
+            nomFichier,
+            File(fichier.path),
+            fileOptions: const FileOptions(upsert: true),
+          );
+
+      final String nouvelleUrl = _supabase.storage
+          .from('avatars')
+          .getPublicUrl(nomFichier);
+
+      await _authService.mettreAJourProfil(
+        _currentUser!.id,
+        niveau: _currentUser!.niveau,
+        photoUrl: nouvelleUrl,
+      );
+
+      _currentUser = _currentUser!.copyWith(photoUrl: nouvelleUrl);
+      notifyListeners();
     } catch (e) {
+      debugPrint("Erreur upload photo : $e"); // ✅ debugPrint
       rethrow;
     } finally {
       _setLoading(false);
     }
   }
 
-  // --- DÉCONNEXION ---
+  // ── DÉCONNEXION ────────────────────────────────────
   Future<void> logout() async {
-    await _authService.signOut();
+    await _authService.seDeconnecter();
     _currentUser = null;
+    _selectedUniversity = null;
+    _selectedDomain = null;
+    _selectedDepartement = null;
+    _selectedRole = RoleUtilisateur.etudiant;
     notifyListeners();
   }
-  void _setLoading(bool value) {
-    _isLoading = value;
+
+  void _setLoading(bool valeur) {
+    _isLoading = valeur;
     notifyListeners();
   }
 }

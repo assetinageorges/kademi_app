@@ -1,18 +1,18 @@
-import 'package:supabase_flutter/supabase_flutter.dart';
+// user_model.dart
 
-enum UserRole { student, delegate, admin }
+enum RoleUtilisateur { etudiant, delegue, association, admin }
 
 class UserModel {
-  final String id; // l'ID unique de Firebase Auth
+  final String id;           // ID Supabase Auth
   final String name;
   final String email;
   final String? photoUrl;
-  final String university; // ex: "Lomé", "Kara"
-  final String domaine; // ex: "Génie Civil", "Médecine"
+  final String university;
+  final String domaine;
   final String departement;
-  final String? niveau; // ex: "Licence 1", "Master 2"
-  final UserRole role; // Le fameux rôle !
-  final List<String>groups; // Les IDs des groupes de chat auxquels il appartient
+  final String? niveau;
+  final RoleUtilisateur role;
+  final List<String> groups;
 
   UserModel({
     required this.id,
@@ -23,7 +23,7 @@ class UserModel {
     required this.domaine,
     required this.departement,
     this.niveau,
-    this.role = UserRole.student, // Par défaut, tout le monde est étudiant
+    this.role = RoleUtilisateur.etudiant,
     this.groups = const [],
   });
 
@@ -36,7 +36,7 @@ class UserModel {
     String? university,
     String? domaine,
     String? departement,
-    UserRole? role,
+    RoleUtilisateur? role,
     List<String>? groups,
   }) {
     return UserModel(
@@ -53,46 +53,38 @@ class UserModel {
     );
   }
 
-  // --- TRANSFORMATION : supabase (JSON) -> Objet Dart ---
+  // Supabase (JSON) → Objet Dart
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
       id: map['id'] ?? '',
       name: map['name'] ?? '',
       email: map['email'] ?? '',
-      photoUrl: map['photoUrl'],
+      photoUrl: map['photo_url'],              // ✅ snake_case
       university: map['university'] ?? '',
       domaine: map['domaine'] ?? '',
       departement: map['departement'] ?? '',
-      niveau: map['niveau'] ?? '',
-      role: UserRole.values.firstWhere(
+      niveau: map['niveau'],
+      role: RoleUtilisateur.values.firstWhere(
         (e) => e.name == map['role'],
-        orElse: () => UserRole.student,
+        orElse: () => RoleUtilisateur.etudiant,
       ),
       groups: List<String>.from(map['groups'] ?? []),
     );
   }
 
-  // --- TRANSFORMATION : Objet Dart -> supabase (JSON) ---
+  // Objet Dart → Supabase (JSON)
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'name': name,
       'email': email,
-      'photoUrl': photoUrl,
+      'photo_url': photoUrl,                  // ✅ snake_case
       'university': university,
       'domaine': domaine,
       'departement': departement,
       'niveau': niveau,
-      'role': role.name, // On stocke "student", "delegate", etc.
+      'role': role.name,
       'groups': groups,
     };
-  }
-
-  // Aide pour convertir le String de la DB en Enum Dart
-  static UserRole _parseRole(String? roleStr) {
-    return UserRole.values.firstWhere(
-      (e) => e.name == roleStr,
-      orElse: () => UserRole.student,
-    );
   }
 }

@@ -1,19 +1,15 @@
-import 'package:lucide_icons/lucide_icons.dart';
-import 'package:flutter/material.dart';
+// app_assets.dart  
+class AppAssets {
+  AppAssets._();
 
-class AppIcons {
-  // Navigation
-  static const IconData home = LucideIcons.home;
-  static const IconData search = LucideIcons.search;
-  static const IconData profile = LucideIcons.user;
-  
-  // Chat & Délégués
-  static const IconData chatGroups = LucideIcons.users;
-  static const IconData officialBadge = LucideIcons.badgeCheck; // Pour le délégué !
-  static const IconData send = LucideIcons.send;
-  
-  // Campus
-  static const IconData university = LucideIcons.graduationCap;
-  static const IconData calendar = LucideIcons.calendar;
-  static const IconData announcement = LucideIcons.megaphone;
+  // Images
+  static const String logo         = 'assets/images/logoBlue.png';
+  static const String logoWhite    = 'assets/images/logoClair.png';
+  static const String placeholder  = 'assets/images/placeholder.png';
+
+  // Lottie (animations)
+  static const String loadingAnim  = 'assets/lottie/loading.json';
+  static const String successAnim  = 'assets/lottie/success.json';
+  static const String emptyAnim    = 'assets/lottie/empty.json';   // feed vide
+  static const String errorAnim    = 'assets/lottie/error.json';
 }

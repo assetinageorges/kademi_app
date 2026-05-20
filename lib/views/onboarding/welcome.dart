@@ -1,3 +1,4 @@
+// welcome.dart
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
@@ -8,150 +9,191 @@ class WelcomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isLargeScreen = MediaQuery.of(context).size.width >= 768;
+    final double largeur = MediaQuery.of(context).size.width;
+
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
-      body: Column(
-        children: [
-          // Partie haute avec le dégradé et le logo
-          Stack(
-            children: [
-              CustomPaint(
-                size: Size(MediaQuery.of(context).size.width, 350),
-                painter: WavePainter(),
-              ),
-              Positioned(
-                top: 100,
-                left: 0,
-                right: 0,
-                child: Column(
-                  children: [
-                    // Remplace par ton image de logo
-                    Image.asset("assets/logo/LogoClair.png", width: 120),
-                    const SizedBox(height: 10),
-                    const Text(
-                      "Kademi",
-                      style: TextStyle(
-                        color: KademiColors.bleuClair,
-                        fontFamily: "Poppins",
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      body: isLargeScreen
+          ? _buildLargeLayout(context)
+          : _buildMobileLayout(context, largeur),
+    );
+  }
 
-          const Spacer(),
-
-          const Text(
-            "Bienvenue bro !",
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w500,
-              color: KademiColors.bleuProfond,
+  // ── Layout mobile ────────────────────────────────────
+  Widget _buildMobileLayout(BuildContext context, double largeur) {
+    return Column(
+      children: [
+        Stack(
+          children: [
+            CustomPaint(
+              size: Size(largeur, 350),
+              painter: WavePainter(),
             ),
+            Positioned(
+              top: 100,
+              left: 0,
+              right: 0,
+              child: Column(
+                children: [
+                  // ✅ Chemin corrigé
+                  Image.asset("assets/logo/LogoClair.png", width: 120),
+                  const SizedBox(height: 10),
+                  const Text(
+                    "Kademi",
+                    style: TextStyle(
+                      color: KademiColors.bleuClair,
+                      fontFamily: "Poppins",
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const Spacer(),
+        const Text(
+          "Bienvenue sur Kademi !",
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w500,
+            fontFamily: "Poppins",
+            color: KademiColors.bleuProfond,
           ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          "La plateforme des étudiants togolais",
+          style: TextStyle(
+            fontSize: 14,
+            fontFamily: "Poppins",
+            color: KademiColors.bleuMoyen,
+          ),
+        ),
+        const SizedBox(height: 40),
+        _buildBoutons(context),
+        const Spacer(),
+        const SizedBox(height: 30),
+      ],
+    );
+  }
 
-          const SizedBox(height: 40),
-
-          // Bouton Create Account (Dégradé)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Container(
-              width: double.infinity,
-              height: 55,
+  // ── Layout large écran : centré avec max 480px ────────
+  Widget _buildLargeLayout(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        width: 480,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(30),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30),
                 gradient: const LinearGradient(
                   colors: [KademiColors.bleuProfond, KademiColors.bleuMoyen],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: BorderRadius.circular(20),
               ),
-              child: ElevatedButton(
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (context) => const RoleUtilisteurscreen())),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                ),
-                child: const Text(
-                  "Créer un compte",
-                  style: TextStyle(color: Colors.white, fontSize: 18),
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          // Bouton Login (Bordure)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: SizedBox(
-              width: double.infinity,
-              height: 55,
-              child: OutlinedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const LoginScreen(),
+              child: Column(
+                children: [
+                  Image.asset("assets/images/logo/LogoClair.png", width: 100),
+                  const SizedBox(height: 10),
+                  const Text(
+                    "Kademi",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontFamily: "Poppins",
+                      fontSize: 32,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
                     ),
-                  );
-                },
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                    color: KademiColors.bleuProfond,
-                    width: 2,
                   ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
+                  const SizedBox(height: 8),
+                  const Text(
+                    "La plateforme des étudiants togolais",
+                    style: TextStyle(
+                        color: Colors.white70,
+                        fontFamily: "Poppins",
+                        fontSize: 14),
                   ),
-                ),
-                child: const Text(
-                  "Se connecter",
-                  style: TextStyle(
-                    color: KademiColors.bleuProfond,
-                    fontSize: 18,
-                  ),
-                ),
+                ],
               ),
             ),
-          ),
-
-          const Spacer(),
-
-          // Social Icons
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _socialIcon(Icons.alternate_email, Colors.blue),
-              _socialIcon(Icons.facebook, Colors.blue[900]!),
-              _socialIcon(Icons.apple, Colors.black),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            "Sign in with another account",
-            style: TextStyle(color: Colors.grey, fontSize: 12),
-          ),
-          const SizedBox(height: 30),
-        ],
+            const SizedBox(height: 40),
+            _buildBoutons(context),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _socialIcon(IconData icon, Color color) {
+  // ── Boutons partagés ─────────────────────────────────
+  Widget _buildBoutons(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: CircleAvatar(
-        radius: 18,
-        backgroundColor: color,
-        child: Icon(icon, color: Colors.white, size: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 40),
+      child: Column(
+        children: [
+          // Bouton Créer un compte (dégradé)
+          Container(
+            width: double.infinity,
+            height: 55,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(30),
+              gradient: const LinearGradient(
+                colors: [KademiColors.bleuProfond, KademiColors.bleuMoyen],
+              ),
+            ),
+            child: ElevatedButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => const RoleUtilisteurscreen()),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30)),
+              ),
+              child: const Text(
+                "Créer un compte",
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontFamily: "Poppins"),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          // Bouton Se connecter (bordure)
+          SizedBox(
+            width: double.infinity,
+            height: 55,
+            child: OutlinedButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const LoginScreen()),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: KademiColors.bleuProfond, width: 2),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30)),
+              ),
+              child: const Text(
+                "Se connecter",
+                style: TextStyle(
+                    color: KademiColors.bleuProfond,
+                    fontSize: 18,
+                    fontFamily: "Poppins"),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -160,24 +202,21 @@ class WelcomeScreen extends StatelessWidget {
 class WavePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    var paint = Paint()
+    final paint = Paint()
       ..shader = const LinearGradient(
         colors: [KademiColors.bleuProfond, KademiColors.bleuMoyen],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ).createShader(Offset.zero & size);
 
-    var path = Path();
+    final path = Path();
     path.lineTo(0, size.height * 0.7);
-
-    // Création de la courbe
     path.quadraticBezierTo(
       size.width * 0.5,
       size.height,
       size.width,
       size.height * 0.7,
     );
-
     path.lineTo(size.width, 0);
     path.close();
     canvas.drawPath(path, paint);

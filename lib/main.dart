@@ -8,7 +8,7 @@ import 'package:kademi_app/views/onboarding/welcome.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/providers/auth_provider.dart';
-import 'views/onboarding/ecran_de_bienvenu.dart';
+import 'views/onboarding/onboarding.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

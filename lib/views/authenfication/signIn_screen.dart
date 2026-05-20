@@ -1,3 +1,4 @@
+// signin_screen.dart
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
@@ -8,7 +9,6 @@ import '../widgets-reutile/show_error.dart';
 
 class SigninScreen extends StatefulWidget {
   const SigninScreen({super.key});
-
   @override
   State<SigninScreen> createState() => _SigninScreenState();
 }
@@ -18,177 +18,192 @@ class _SigninScreenState extends State<SigninScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _passwordValController = TextEditingController();
+
+  bool _showPassword = false;        // ✅ toggle password
+  bool _showPasswordVal = false;     // ✅ toggle confirm password
+
+  @override
+  void dispose() {
+    _nomController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    _passwordValController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+    final bool isLargeScreen = MediaQuery.of(context).size.width >= 768;
+
+    Widget formulaire = Column(
+      children: [
+        const SizedBox(height: 40),
+        Row(
+          children: [
+            IconButton(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(
+                Icons.arrow_back_ios_new_outlined,
+                color: KademiColors.bleuProfond,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 15),
+        _buildHeader(),
+        const SizedBox(height: 20),
+        _buildSignInTextField(
+          controller: _nomController,
+          hintText: "Nom et prénoms",
+          icon: Icons.person,
+        ),
+        const SizedBox(height: 20),
+        _buildSignInTextField(
+          controller: _emailController,
+          hintText: "Email",
+          icon: Icons.email,
+        ),
+        const SizedBox(height: 20),
+
+        // ✅ Password avec toggle
+        _buildPasswordField(
+          controller: _passwordController,
+          hintText: "Mot de passe",
+          showPassword: _showPassword,
+          onToggle: () => setState(() => _showPassword = !_showPassword),
+        ),
+        const SizedBox(height: 20),
+
+        // ✅ Confirm password avec toggle
+        _buildPasswordField(
+          controller: _passwordValController,
+          hintText: "Confirmer le mot de passe",
+          showPassword: _showPasswordVal,
+          onToggle: () => setState(() => _showPasswordVal = !_showPasswordVal),
+        ),
+
+        const SizedBox(height: 20),
+        SizedBox(
+          width: double.infinity,
+          height: 55,
+          child: ElevatedButton(
+            onPressed: authProvider.isLoading
+                ? null
+                : () async {
+                    final name = _nomController.text.trim();
+                    final email = _emailController.text.trim();
+                    final pass = _passwordController.text.trim();
+                    final passConfirm = _passwordValController.text.trim();
+
+                    if (name.isEmpty || email.isEmpty ||
+                        pass.isEmpty || passConfirm.isEmpty) {
+                      SnackbarUtils.showError(
+                          context, "Veuillez remplir tous les champs");
+                      return;
+                    }
+                    if (pass != passConfirm) {
+                      // ✅ Une seule vérification (doublon supprimé)
+                      SnackbarUtils.showError(context,
+                          "Les mots de passe ne correspondent pas");
+                      return;
+                    }
+                    if (pass.length < 8) {
+                      // ✅ 8 caractères minimum (cohérent avec validators.dart)
+                      SnackbarUtils.showError(context,
+                          "Le mot de passe doit faire au moins 8 caractères");
+                      return;
+                    }
+
+                    try {
+                      await context.read<AuthProvider>().registerComplete(
+                            name: name,
+                            email: email,
+                            password: pass,
+                          );
+                      if (mounted) {
+                        Navigator.pushAndRemoveUntil(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) => const HomeScreen()),
+                          (route) => false,
+                        );
+                      }
+                    } catch (e) {
+                      if (mounted) SnackbarUtils.showError(context, e.toString());
+                    }
+                  },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: KademiColors.bleuProfond,
+              padding: const EdgeInsets.symmetric(horizontal: 100, vertical: 15),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30)),
+            ),
+            child: authProvider.isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                        color: KademiColors.bleuClair, strokeWidth: 2),
+                  )
+                : const Text(
+                    "S'inscrire",
+                    style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              "Tu as déjà un compte ? ",
+              style: TextStyle(
+                  fontFamily: "Poppins",
+                  fontSize: 14,
+                  color: KademiColors.bleuMoyen),
+            ),
+            GestureDetector(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const LoginScreen()),
+              ),
+              child: const Text(
+                "Connecte-toi",
+                style: TextStyle(
+                  fontFamily: "Poppins",
+                  fontSize: 14,
+                  color: KademiColors.bleuCyan, 
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 30),
+      ],
+    );
+
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 30.0),
-          child: Column(
-            children: [
-              SizedBox(height: 40),
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_outlined,
-                      color: KademiColors.bleuProfond,
-                    ),
+        child: isLargeScreen
+            ? Center(
+                child: SizedBox(
+                  width: 480,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 30),
+                    child: formulaire,
                   ),
-                ],
-              ),
-              const SizedBox(height: 15),
-              _buildHeader(),
-              const SizedBox(height: 20),
-              _buildSignInTextField(
-                controller: _nomController,
-                hintText: "Nom et prenoms",
-                icon: Icons.person,
-              ),
-              const SizedBox(height: 20),
-              _buildSignInTextField(
-                controller: _emailController,
-                hintText: "Email ou numéro de téléphone",
-                icon: Icons.email,
-              ),
-              const SizedBox(height: 20),
-              _buildSignInTextField(
-                controller: _passwordController,
-                hintText: "Mot de passe",
-                icon: Icons.lock,
-                isPassword: true,
-              ),
-              const SizedBox(height: 20),
-              _buildSignInTextField(
-                controller: _passwordValController,
-                hintText: "Confirmer le mot de passe",
-                icon: Icons.lock,
-                isPassword: true,
-              ),
-
-              SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: ElevatedButton(
-                  onPressed: authProvider.isLoading
-                      ? null
-                      : () async {
-                          final name = _nomController.text.trim();
-                          final email = _emailController.text.trim();
-                          final pass = _passwordController.text.trim();
-                          final passConfirm = _passwordValController.text
-                              .trim();
-                          if (name.isEmpty ||
-                              email.isEmpty ||
-                              pass.isEmpty ||
-                              passConfirm.isEmpty) {
-                              SnackbarUtils.showError(context, "Veuillez remplir tous les champs");
-                            return;
-                          }
-                          if (pass != passConfirm) {
-                            SnackbarUtils.showError(context, "Les mots de passe ne correspondent pas");
-                            return;
-                          }
-                          if (pass != passConfirm) {
-                            SnackbarUtils.showError(context, "Le mot de passe de confirmation ne correspond pas");
-                            return;
-                          }
-                          if (pass.length < 6) {
-                            SnackbarUtils.showError(context, "Le mot de passe doit faire au moins 6 caractères");
-                            return;
-                          }
-                          try {
-                            await context.read<AuthProvider>().registerComplete(
-                              name: name,
-                              email: email,
-                              password: pass,
-                            );
-
-                            if (mounted) {
-                              Navigator.pushAndRemoveUntil(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const HomeScreen(),
-                                ),
-                                (route) => false,
-                              );
-                            }
-                          } catch (e) {
-                            if (mounted) {
-                              SnackbarUtils.showError(context, e.toString());
-                            }
-                          }
-                        },
-
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: KademiColors.bleuProfond,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 100,
-                      vertical: 15,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: authProvider.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: KademiColors.bleuClair,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          "S'inscrire",
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
                 ),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 30),
+                child: formulaire,
               ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Tu as déjà un compte ? ",
-                    style: TextStyle(
-                      fontFamily: "Poppins",
-                      fontSize: 14,
-                      color: KademiColors.bleuMoyen,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const LoginScreen(),
-                        ),
-                      );
-                    },
-                    child: const Text(
-                      "Connecte-toi",
-                      style: TextStyle(
-                        fontFamily: "Poppins",
-                        fontSize: 14,
-                        color: Color.fromARGB(255, 5, 146, 161),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -227,28 +242,64 @@ Widget _buildSignInTextField({
   required TextEditingController controller,
   required String hintText,
   required IconData icon,
-  bool isPassword = false,
 }) {
   return TextField(
     controller: controller,
-    obscureText: isPassword,
     style: const TextStyle(fontSize: 16, color: KademiColors.bleuProfond),
     decoration: InputDecoration(
-      prefixIcon: Icon(icon),
+      prefixIcon: Icon(icon, color: KademiColors.bleuProfond.withOpacity(0.5)),
       hintText: hintText,
+      hintStyle: TextStyle(color: KademiColors.bleuProfond.withOpacity(0.4)),
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 25, vertical: 22),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-          color: KademiColors.bleuProfond.withOpacity(0.1),
-          width: 2.0,
-        ),
+            color: KademiColors.bleuProfond.withOpacity(0.1), width: 2.0),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: KademiColors.bleuCyan, width: 2.0),
+        borderSide: const BorderSide(color: KademiColors.bleuCyan, width: 2), // ✅
+      ),
+    ),
+  );
+}
+
+// ✅ Champ password dédié avec toggle show/hide
+Widget _buildPasswordField({
+  required TextEditingController controller,
+  required String hintText,
+  required bool showPassword,
+  required VoidCallback onToggle,
+}) {
+  return TextField(
+    controller: controller,
+    obscureText: !showPassword,
+    style: const TextStyle(fontSize: 16, color: KademiColors.bleuProfond),
+    decoration: InputDecoration(
+      prefixIcon: Icon(Icons.lock,
+          color: KademiColors.bleuProfond.withOpacity(0.5)),
+      suffixIcon: IconButton(
+        icon: Icon(
+          showPassword ? Icons.visibility_off : Icons.visibility,
+          color: KademiColors.bleuMoyen,
+        ),
+        onPressed: onToggle,
+      ),
+      hintText: hintText,
+      hintStyle: TextStyle(color: KademiColors.bleuProfond.withOpacity(0.4)),
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 25, vertical: 22),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(
+            color: KademiColors.bleuProfond.withOpacity(0.1), width: 2.0),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: const BorderSide(color: KademiColors.bleuCyan, width: 2),
       ),
     ),
   );

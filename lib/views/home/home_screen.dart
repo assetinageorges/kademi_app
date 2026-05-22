@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+
 import 'package:provider/provider.dart';
 import '../../data/providers/auth_provider.dart';
+import 'package:kademi_app/data/providers/feed_provider.dart';
+import '../../data/modeles/annonce_model.dart';
+import '../../data/modeles/post_model.dart';
+import '../../data/modeles/user_model.dart';
+
+import 'package:kademi_app/views/widgets-reutile/creer_publication_sheet.dart';
+import 'package:kademi_app/views/widgets-reutile/post_card.dart';
+import 'package:kademi_app/views/widgets-reutile/annonce_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -18,8 +27,10 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkOnboarding();
+      _initialiserFeed();
     });
   }
+
 
   void _checkOnboarding() {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -28,6 +39,13 @@ class _HomeScreenState extends State<HomeScreen> {
       _showOnboardingDialog(user.name);
     }
   }
+
+  void _initialiserFeed() {
+  final user = context.read<AuthProvider>().currentUser;
+  if (user != null) {
+    context.read<FeedProvider>().initialiser(user);
+  }
+}
 
   void _showOnboardingDialog(String name) {
     showDialog(
@@ -206,48 +224,69 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: KademiColors.bleuClair,
 
-      // ── AppBar navy avec greeting personnalisé ──────────
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: KademiColors.bleuProfond,
-        toolbarHeight: 70,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        titleSpacing: 20,
+        title: Row(
           children: [
-            Text(
-              "Bonjour ${user?.name.split(' ').first ?? 'étudiant'} 👋",
-              style: const TextStyle(
-                fontFamily: "Poppins",
-                fontWeight: FontWeight.w600,
-                fontSize: 16,
-                color: Colors.white,
+            // Avatar utilisateur (comme LinkedIn à gauche)
+            GestureDetector(
+              onTap: () {},
+              child: CircleAvatar(
+                radius: 18,
+                backgroundColor: KademiColors.bleuMoyen,
+                backgroundImage:
+                    (user?.photoUrl != null && user!.photoUrl!.isNotEmpty)
+                    ? NetworkImage(user.photoUrl!)
+                    : null,
+                child: (user?.photoUrl == null || user!.photoUrl!.isEmpty)
+                    ? Text(
+                        user?.name.substring(0, 1).toUpperCase() ?? "K",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontFamily: "Poppins",
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      )
+                    : null,
               ),
             ),
-            Text(
-              "${user?.niveau ?? ''} · ${user?.domaine ?? ''} · ${user?.university ?? ''}",
+            const SizedBox(width: 10),
+            // Nom app
+            const Text(
+              "Kademi",
               style: TextStyle(
                 fontFamily: "Poppins",
-                fontSize: 12,
-                color: KademiColors.bleuMoyen,
+                fontWeight: FontWeight.bold,
+                fontSize: 22,
+                color: KademiColors.bleuProfond,
               ),
             ),
           ],
         ),
         actions: [
-          // Icône recherche
+          // Recherche
           IconButton(
-            icon: const Icon(Icons.search, color: Colors.white, size: 24),
+            icon: const Icon(
+              Icons.search,
+              color: KademiColors.bleuProfond,
+              size: 26,
+            ),
             onPressed: () {},
           ),
-          // Icône notifications avec badge
+          // Notifications avec badge
           Stack(
+            clipBehavior: Clip.none,
             alignment: Alignment.center,
             children: [
               IconButton(
                 icon: const Icon(
                   Icons.notifications_none,
-                  color: Colors.white,
-                  size: 24,
+                  color: KademiColors.bleuProfond,
+                  size: 26,
                 ),
                 onPressed: () {},
               ),
@@ -255,8 +294,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 top: 8,
                 right: 8,
                 child: Container(
-                  width: 14,
-                  height: 14,
+                  width: 16,
+                  height: 16,
                   decoration: const BoxDecoration(
                     color: Colors.red,
                     shape: BoxShape.circle,
@@ -264,7 +303,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Center(
                     child: Text(
                       "3",
-                      style: TextStyle(color: Colors.white, fontSize: 8),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -273,69 +316,86 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(width: 8),
         ],
+        // Ligne de séparation fine comme LinkedIn
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(0.5),
+          child: Container(color: KademiColors.separateur, height: 0.5),
+        ),
       ),
-
       // ── Body responsive ─────────────────────────────────
       body: isLargeScreen ? _buildLargeLayout(user) : _buildMobileLayout(user),
 
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: KademiColors.bleuProfond,
+        elevation: 4,
+        onPressed: () => ouvrirCreerPublication(context),
+        child: const Icon(Icons.add, color: Colors.white, size: 28),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+
       // ── Bottom Navigation ───────────────────────────────
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Colors.white,
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: KademiColors.bleuProfond,
-        unselectedItemColor: KademiColors.bleuMoyen,
-        currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        selectedLabelStyle: const TextStyle(
-          fontFamily: "Poppins",
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontFamily: "Poppins",
-          fontSize: 11,
-        ),
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: "Accueil",
-          ),
-          BottomNavigationBarItem(
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.chat_sharp),
-                Positioned(
-                  top: -4,
-                  right: -6,
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: const BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Center(
-                      child: Text(
-                        "5",
-                        style: TextStyle(color: Colors.white, fontSize: 8),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+      bottomNavigationBar: BottomAppBar(
+        color: Colors.white,
+        shape: const CircularNotchedRectangle(),
+        notchMargin: 8,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            // Appels avec 4 paramètres
+            _buildNavItem(Icons.home_outlined, Icons.home, "Accueil", 0),
+            _buildNavItem(
+              Icons.campaign_outlined,
+              Icons.campaign,
+              "Annonces",
+              1,
             ),
-            label: "Messagerie",
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.celebration),
-            label: "Events",
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: "Profil",
-          ),
-        ],
+            const SizedBox(width: 56),
+            _buildNavItem(
+              Icons.chat_bubble_outline,
+              Icons.chat_bubble,
+              "Chat",
+              2,
+            ),
+            _buildNavItem(Icons.person_outline, Icons.person, "Profil", 3),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem(
+    IconData iconInactif,
+    IconData iconActif,
+    String label,
+    int index,
+  ) {
+    final bool active = _currentIndex == index;
+    return InkWell(
+      onTap: () => setState(() => _currentIndex = index),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              active ? iconActif : iconInactif,
+              color: active ? KademiColors.bleuProfond : KademiColors.bleuMoyen,
+              size: 24,
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: "Poppins",
+                fontSize: 10,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                color: active
+                    ? KademiColors.bleuProfond
+                    : KademiColors.bleuMoyen,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -352,7 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 16),
           _buildUrgentBanner(),
           const SizedBox(height: 16),
-          _buildFeedPlaceholder(),
+          _buildFeed(),
         ],
       ),
     );
@@ -391,7 +451,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 16),
                 _buildUrgentBanner(),
                 const SizedBox(height: 16),
-                _buildFeedPlaceholder(),
+                _buildFeed(),
               ],
             ),
           ),
@@ -644,30 +704,76 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // Placeholder feed — remplacer plus tard par PostCard
-  Widget _buildFeedPlaceholder() {
-    return Column(
-      children: [
-        Container(
-          height: 150,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.grey[300],
-            borderRadius: BorderRadius.circular(15),
+Widget _buildFeed() {
+  return Consumer<FeedProvider>(
+    builder: (context, feedProvider, _) {
+      if (feedProvider.chargementPosts) {
+        return const Center(
+          child: Padding(
+            padding: EdgeInsets.all(40),
+            child: CircularProgressIndicator(color: KademiColors.bleuProfond),
           ),
-        ),
-        const SizedBox(height: 20),
-        Container(
-          height: 250,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Colors.grey[300],
-            borderRadius: BorderRadius.circular(15),
+        );
+      }
+
+      if (feedProvider.erreur != null) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                const Icon(Icons.wifi_off_outlined,
+                    size: 48, color: KademiColors.bleuMoyen),
+                const SizedBox(height: 12),
+                Text(feedProvider.erreur!,
+                    style: const TextStyle(
+                        fontFamily: "Poppins",
+                        color: KademiColors.bleuMoyen)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    final user = context.read<AuthProvider>().currentUser;
+                    if (user != null) feedProvider.rafraichir(user);
+                  },
+                  child: const Text("Réessayer"),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        );
+      }
+
+      final feed = feedProvider.feedCombine;
+
+      if (feed.isEmpty) {
+        return const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(
+            child: Text("Aucune publication pour le moment.",
+                style: TextStyle(
+                    fontFamily: "Poppins",
+                    color: KademiColors.bleuMoyen)),
+          ),
+        );
+      }
+
+      return Column(
+        children: feed.map((item) {
+          if (item is AnnonceModel) {
+            return AnnonceCard(annonce: item);
+          }
+          if (item is PostModel) {
+            return PostCard(
+              post: item,
+              roleAuteur: RoleUtilisateur.etudiant,
+            );
+          }
+          return const SizedBox.shrink();
+        }).toList(),
+      );
+    },
+  );
+}
 
   // Item navigation latérale (large écran)
   Widget _buildSideNavItem(IconData icon, String label, int index) {

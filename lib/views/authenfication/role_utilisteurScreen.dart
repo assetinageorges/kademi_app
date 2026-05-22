@@ -13,7 +13,7 @@ class RoleUtilisteurscreen extends StatefulWidget {
 }
 
 class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
-  RoleUtilisateur? _selectedRole; // ✅ typage fort avec l'enum
+  RoleUtilisateur? _selectedRole; 
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +75,7 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
             onPressed: _selectedRole == null
                 ? null
                 : () {
-                    // ✅ Sauvegarde du rôle dans le provider
+                    // Sauvegarde du rôle dans le provider
                     context.read<AuthProvider>().setRole(_selectedRole!);
                     Navigator.push(
                       context,
@@ -150,7 +150,7 @@ class RoleSelectionCarte extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // ✅ width ET height définis pour le cercle
+            // width ET height définis pour le cercle
             Container(
               width: 50,
               height: 50,

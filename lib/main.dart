@@ -1,34 +1,41 @@
+// main.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:json_theme/json_theme.dart';
-import 'package:kademi_app/views/authenfication/login_screen.dart';
-import 'package:kademi_app/views/home/home_screen.dart';
-import 'package:kademi_app/views/onboarding/welcome.dart';
+
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/providers/auth_provider.dart';
+import 'data/providers/feed_provider.dart';
+
+import 'package:kademi_app/views/authenfication/login_screen.dart';
+import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
+import 'package:kademi_app/views/home/home_screen.dart';
+import 'package:kademi_app/views/onboarding/welcome.dart';
+
 import 'views/onboarding/onboarding.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'https://fhuzreagkpdiwjnhvasm.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc',
+    url: const String.fromEnvironment('SUPABASE_URL',
+        defaultValue: 'https://fhuzreagkpdiwjnhvasm.supabase.co'),
+    anonKey: const String.fromEnvironment('SUPABASE_ANON_KEY',
+        defaultValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc'),
   );
 
   final themeStr = await rootBundle.loadString('assets/appainter_theme.json');
   final themeJson = jsonDecode(themeStr);
-
-  final decoder = ThemeDecoder();
-  final theme = decoder.decodeThemeData(themeJson)!;
+  final theme = ThemeDecoder().decodeThemeData(themeJson)!;
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-        // On ajoutera plus tard le CampusProvider et le ChatProvider ici !
+         ChangeNotifierProvider(create: (_) => FeedProvider()),
+        // CampusProvider et ChatProvider à ajouter ici
       ],
       child: KademiApp(theme: theme),
     ),
@@ -44,17 +51,33 @@ class KademiApp extends StatelessWidget {
     return MaterialApp(
       title: 'Kademi',
       debugShowCheckedModeBanner: false,
-      initialRoute: "/",
-      routes: {
-        "/": (context) => const EcranDeBienvenu(),
-        "/welcome": (context) => const WelcomeScreen(),
-        "/login": (context) => const LoginScreen(),
-        "/home": (context) => const HomeScreen(),
-      },
       theme: theme,
-      // home: const Scaffold(
-      //   body: Center(child: Text("🚀 Kademi : Firebase & Design OK !")),
-      // ),
+      // ✅ Redirection intelligente selon l'état de session
+      home: const _AuthGate(),
+      routes: {
+        "/onboarding": (context) => const EcranDeBienvenu(),
+        "/welcome":    (context) => const WelcomeScreen(),
+        "/role":       (context) => const RoleUtilisteurscreen(),
+        "/login":      (context) => const LoginScreen(),
+        "/home":       (context) => const HomeScreen(),
+      },
     );
+  }
+}
+
+// Redirige selon la session Supabase
+class _AuthGate extends StatelessWidget {
+  const _AuthGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = Supabase.instance.client.auth.currentSession;
+
+    if (session != null) {
+      // Utilisateur déjà connecté → accueil direct
+      return const HomeScreen();
+    }
+    // Pas de session → onboarding
+    return const EcranDeBienvenu();
   }
 }

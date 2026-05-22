@@ -22,14 +22,14 @@ class AuthProvider extends ChangeNotifier {
   String? _selectedUniversity;
   String? _selectedDomain;
   String? _selectedDepartement;
-  RoleUtilisateur _selectedRole = RoleUtilisateur.etudiant; // ✅ rôle ajouté
+  RoleUtilisateur _selectedRole = RoleUtilisateur.etudiant;
 
   String? get selectedUniversity => _selectedUniversity;
   String? get selectedDomain => _selectedDomain;
   String? get selectedDepartement => _selectedDepartement;
   RoleUtilisateur get selectedRole => _selectedRole;
 
-  // ✅ Constructeur safe — pas d'async non awaité
+  // Constructeur safe — pas d'async non awaité
   AuthProvider() {
     _initialiser();
   }
@@ -53,7 +53,7 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ✅ Setter pour le rôle (écran role_selection)
+  // Setter pour le rôle (écran role_selection)
   void setRole(RoleUtilisateur role) {
     _selectedRole = role;
     notifyListeners();

@@ -38,10 +38,7 @@ class FeedProvider extends ChangeNotifier {
   // ── Initialisation ──────────────────────────────────────
   // Appelé depuis home_screen quand l'utilisateur est connu
   Future<void> initialiser(UserModel utilisateur) async {
-    await Future.wait([
-      _chargerPosts(),
-      _chargerAnnonces(utilisateur),
-    ]);
+    await Future.wait([_chargerPosts(), _chargerAnnonces(utilisateur)]);
     _abonnerRealtime(utilisateur);
   }
 
@@ -58,9 +55,7 @@ class FeedProvider extends ChangeNotifier {
           .order('created_at', ascending: false)
           .limit(30);
 
-      _posts = (data as List)
-          .map((e) => PostModel.depuisMap(e))
-          .toList();
+      _posts = (data as List).map((e) => PostModel.depuisMap(e)).toList();
     } catch (e) {
       _erreur = "Impossible de charger le feed";
       debugPrint("Erreur chargement posts : $e");
@@ -85,9 +80,7 @@ class FeedProvider extends ChangeNotifier {
           .order('created_at', ascending: false)
           .limit(20);
 
-      _annonces = (data as List)
-          .map((e) => AnnonceModel.depuisMap(e))
-          .toList();
+      _annonces = (data as List).map((e) => AnnonceModel.depuisMap(e)).toList();
     } catch (e) {
       debugPrint("Erreur chargement annonces : $e");
     } finally {
@@ -218,8 +211,10 @@ class FeedProvider extends ChangeNotifier {
   // ── MARQUER ANNONCE VUE ─────────────────────────────────
   Future<void> marquerAnnonceVue(String annonceId) async {
     try {
-      await _supabase.rpc('incrementer_vue_annonce',
-          params: {'annonce_id': annonceId});
+      await _supabase.rpc(
+        'incrementer_vue_annonce',
+        params: {'annonce_id': annonceId},
+      );
     } catch (e) {
       debugPrint("Erreur marquage vue : $e");
     }
@@ -227,17 +222,15 @@ class FeedProvider extends ChangeNotifier {
 
   // ── RAFRAÎCHIR ──────────────────────────────────────────
   Future<void> rafraichir(UserModel utilisateur) async {
-    await Future.wait([
-      _chargerPosts(),
-      _chargerAnnonces(utilisateur),
-    ]);
+    await Future.wait([_chargerPosts(), _chargerAnnonces(utilisateur)]);
   }
 
   // ── UTILITAIRES ─────────────────────────────────────────
   String _construireTargetPath(UserModel u) {
-    return "${u.niveau}_${u.domaine}_${u.university}"
-        .toUpperCase()
-        .replaceAll(' ', '_');
+    return "${u.niveau}_${u.domaine}_${u.university}".toUpperCase().replaceAll(
+      ' ',
+      '_',
+    );
   }
 
   // ── NETTOYAGE ───────────────────────────────────────────
@@ -246,5 +239,12 @@ class FeedProvider extends ChangeNotifier {
     _channelPosts?.unsubscribe();
     _channelAnnonces?.unsubscribe();
     super.dispose();
+  }
+
+  RoleUtilisateur roleDepuisString(String role) {
+    return RoleUtilisateur.values.firstWhere(
+      (r) => r.name == role,
+      orElse: () => RoleUtilisateur.etudiant,
+    );
   }
 }

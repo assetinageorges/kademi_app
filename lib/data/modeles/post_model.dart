@@ -9,6 +9,7 @@ class PostModel {
   final String? imageUrl;
   final int likesCount;
   final int commentairesCount;
+  final String roleAuteur;
   final DateTime createdAt;
 
   PostModel({
@@ -20,6 +21,7 @@ class PostModel {
     this.imageUrl,
     this.likesCount = 0,
     this.commentairesCount = 0,
+    required this.roleAuteur,
     required this.createdAt,
   });
 
@@ -33,6 +35,7 @@ class PostModel {
       imageUrl: map['image_url'],
       likesCount: map['likes_count'] ?? 0,
       commentairesCount: map['commentaires_count'] ?? 0,
+      roleAuteur: map['role_auteur'] ?? 'etudiant',
       createdAt: DateTime.parse(map['created_at']),
     );
   }
@@ -45,11 +48,13 @@ class PostModel {
       'contenu': contenu,
       'image_url': imageUrl,
       'likes_count': likesCount,
+      'role_auteur': roleAuteur,
       'commentaires_count': commentairesCount,
     };
   }
 
   PostModel copyWith({int? likesCount}) {
+    
     return PostModel(
       id: id,
       auteurId: auteurId,
@@ -59,6 +64,7 @@ class PostModel {
       imageUrl: imageUrl,
       likesCount: likesCount ?? this.likesCount,
       commentairesCount: commentairesCount,
+      roleAuteur: roleAuteur ?? this.roleAuteur,
       createdAt: createdAt,
     );
   }

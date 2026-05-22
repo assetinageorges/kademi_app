@@ -8,11 +8,13 @@ import 'package:kademi_app/data/modeles/user_model.dart';
 class PostCard extends StatefulWidget {
   final PostModel post;
   final RoleUtilisateur roleAuteur;
+  final VoidCallback onLike;
 
   const PostCard({
     super.key,
     required this.post,
     required this.roleAuteur,
+    required this.onLike,
   });
 
   @override
@@ -143,7 +145,9 @@ class _PostCardState extends State<PostCard> {
                   icon: _aime ? Icons.favorite : Icons.favorite_border,
                   label: "${widget.post.likesCount + (_aime ? 1 : 0)}",
                   couleur: _aime ? Colors.red : KademiColors.bleuMoyen,
-                  onTap: () => setState(() => _aime = !_aime),
+                  onTap: () { setState(() => _aime = !_aime);
+                  widget.onLike();
+                  }
                 ),
                 _buildActionBtn(
                   icon: Icons.chat_bubble_outline,

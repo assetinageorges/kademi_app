@@ -547,6 +547,7 @@ class _SheetPostState extends State<_SheetPost> {
           auteurPhotoUrl: widget.user.photoUrl,
           contenu: _contenuController.text.trim(),
           imageUrl: _imageUrl,
+          roleAuteur: widget.user.role.name,
           createdAt: DateTime.now(),
         ),
       );

@@ -31,7 +31,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-
   void _checkOnboarding() {
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final user = authProvider.currentUser;
@@ -41,11 +40,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _initialiserFeed() {
-  final user = context.read<AuthProvider>().currentUser;
-  if (user != null) {
-    context.read<FeedProvider>().initialiser(user);
+    final user = context.read<AuthProvider>().currentUser;
+    if (user != null) {
+      context.read<FeedProvider>().initialiser(user);
+    }
   }
-}
 
   void _showOnboardingDialog(String name) {
     showDialog(
@@ -704,76 +703,145 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-Widget _buildFeed() {
-  return Consumer<FeedProvider>(
-    builder: (context, feedProvider, _) {
-      if (feedProvider.chargementPosts) {
-        return const Center(
-          child: Padding(
-            padding: EdgeInsets.all(40),
-            child: CircularProgressIndicator(color: KademiColors.bleuProfond),
-          ),
-        );
-      }
+  // Remplace la méthode _buildFeed() complète
+  Widget _buildFeed() {
+    return Consumer2<FeedProvider, AuthProvider>(
+      builder: (context, feedProvider, authProvider, _) {
+        // ── Chargement ──────────────────────────────────
+        if (feedProvider.chargementPosts) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+              child: CircularProgressIndicator(
+                color: KademiColors.bleuProfond,
+                strokeWidth: 2,
+              ),
+            ),
+          );
+        }
 
-      if (feedProvider.erreur != null) {
-        return Center(
-          child: Padding(
+        // ── Erreur réseau ────────────────────────────────
+        if (feedProvider.erreur != null) {
+          return Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const Icon(Icons.wifi_off_outlined,
-                    size: 48, color: KademiColors.bleuMoyen),
+                const Icon(
+                  Icons.wifi_off_outlined,
+                  size: 48,
+                  color: KademiColors.bleuMoyen,
+                ),
                 const SizedBox(height: 12),
-                Text(feedProvider.erreur!,
-                    style: const TextStyle(
-                        fontFamily: "Poppins",
-                        color: KademiColors.bleuMoyen)),
+                Text(
+                  feedProvider.erreur!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: "Poppins",
+                    color: KademiColors.bleuMoyen,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 16),
-                ElevatedButton(
+                ElevatedButton.icon(
                   onPressed: () {
-                    final user = context.read<AuthProvider>().currentUser;
+                    final user = authProvider.currentUser;
                     if (user != null) feedProvider.rafraichir(user);
                   },
-                  child: const Text("Réessayer"),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text(
+                    "Réessayer",
+                    style: TextStyle(fontFamily: "Poppins"),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: KademiColors.bleuProfond,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-        );
-      }
+          );
+        }
 
-      final feed = feedProvider.feedCombine;
-
-      if (feed.isEmpty) {
-        return const Padding(
-          padding: EdgeInsets.all(40),
-          child: Center(
-            child: Text("Aucune publication pour le moment.",
-                style: TextStyle(
+        // ── Feed vide ────────────────────────────────────
+        final feed = feedProvider.feedCombine;
+        if (feed.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(40),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.article_outlined,
+                  size: 48,
+                  color: KademiColors.bleuMoyen.withOpacity(0.5),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  "Aucune publication pour le moment",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
                     fontFamily: "Poppins",
-                    color: KademiColors.bleuMoyen)),
+                    fontSize: 14,
+                    color: KademiColors.bleuMoyen,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  "Sois le premier à partager quelque chose !",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: "Poppins",
+                    fontSize: 12,
+                    color: KademiColors.bleuMoyen,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // ── Feed rempli ──────────────────────────────────
+        return RefreshIndicator(
+          color: KademiColors.bleuProfond,
+          onRefresh: () async {
+            final user = authProvider.currentUser;
+            if (user != null) await feedProvider.rafraichir(user);
+          },
+          child: ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: feed.length,
+            itemBuilder: (context, index) {
+              final item = feed[index];
+
+              // ── Carte annonce ──────────────────────────
+              if (item is AnnonceModel) {
+                return AnnonceCard(annonce: item);
+              }
+
+              // ── Carte post ─────────────────────────────
+              if (item is PostModel) {
+                final roleAuteur = feedProvider.roleDepuisString(
+                  item.roleAuteur,
+                );
+                return PostCard(
+                  post: item,
+                  roleAuteur: roleAuteur,
+                  onLike: () => feedProvider.toggleLike(
+                    item.id,
+                    authProvider.currentUser?.id ?? '',
+                  ),
+                );
+              }
+
+              return const SizedBox.shrink();
+            },
           ),
         );
-      }
-
-      return Column(
-        children: feed.map((item) {
-          if (item is AnnonceModel) {
-            return AnnonceCard(annonce: item);
-          }
-          if (item is PostModel) {
-            return PostCard(
-              post: item,
-              roleAuteur: RoleUtilisateur.etudiant,
-            );
-          }
-          return const SizedBox.shrink();
-        }).toList(),
-      );
-    },
-  );
-}
+      },
+    );
+  }
 
   // Item navigation latérale (large écran)
   Widget _buildSideNavItem(IconData icon, String label, int index) {

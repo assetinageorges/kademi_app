@@ -5,6 +5,8 @@ import 'package:kademi_app/views/authenfication/signIn_screen.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'package:kademi_app/views/widgets-reutile/show_error.dart';
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
   @override
@@ -16,7 +18,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   String? _selectedDomain;
   String? _selectedDepartement;
 
-  // ✅ Vraies listes de sélection
+  //  Vraies listes de sélection
   final List<String> _universites = [
     "Université de Lomé",
     "Université de Kara",
@@ -42,13 +44,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     "Général",
   ];
 
-  // ✅ Vrai bottom sheet de sélection
+  // Vrai bottom sheet de sélection
   void _ouvrirSelecteur({
     required String titre,
     required List<String> options,
     required void Function(String) onSelect,
   }) {
     showModalBottomSheet(
+      backgroundColor: KademiColors.bleuClair,
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -75,10 +78,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
               itemCount: options.length,
               itemBuilder: (context, index) {
                 return ListTile(
-                  title: Text(options[index],
-                      style: const TextStyle(
-                          fontFamily: "Poppins",
-                          color: KademiColors.bleuProfond)),
+                  title: Text(
+                    options[index],
+                    style: const TextStyle(
+                      fontFamily: "Poppins",
+                      fontWeight: FontWeight.w100,
+                      color: KademiColors.bleuMoyen,
+                    ),
+                  ),
                   onTap: () {
                     onSelect(options[index]);
                     Navigator.pop(context);
@@ -103,8 +110,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       children: [
         IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back_ios_new_outlined,
-              color: KademiColors.bleuProfond),
+          icon: const Icon(
+            Icons.arrow_back_ios_new_outlined,
+            color: KademiColors.bleuProfond,
+          ),
         ),
         const SizedBox(height: 20),
         _buildHeader(),
@@ -148,31 +157,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
           child: ElevatedButton(
             onPressed: () {
               if (_selectedUniversity != null && _selectedDomain != null) {
-                // ✅ Sauvegarde dans le provider
+                // Sauvegarde dans le provider
                 context.read<AuthProvider>().setAcademicInfo(
-                      university: _selectedUniversity!,
-                      domaine: _selectedDomain!,
-                      departement: _selectedDepartement ?? "Général",
-                    );
+                  university: _selectedUniversity!,
+                  domaine: _selectedDomain!,
+                  departement: _selectedDepartement ?? "Général",
+                );
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                      builder: (context) => const SigninScreen()),
+                  MaterialPageRoute(builder: (context) => const SigninScreen()),
                 );
               } else {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                      content: Text(
-                          "Choisis au moins ton université et ton domaine !")),
-                );
+                SnackbarUtils.showError(context, "Choisis au moins ton université et ton domaine !");
               }
             },
             child: const Text(
               "Valider",
               style: TextStyle(
-                  fontFamily: "Poppins",
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold),
+                fontFamily: "Poppins",
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ),
@@ -214,13 +219,14 @@ Widget _buildHeader() {
             color: KademiColors.bleuProfond,
           ),
         ),
-        SizedBox(height: 10),
+        SizedBox(height: 2),
         Text(
           "Choisis ton université de provenance",
           textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Poppins',
             fontSize: 16,
+            fontWeight: FontWeight.w100,
             color: KademiColors.bleuMoyen,
           ),
         ),
@@ -238,11 +244,14 @@ Widget _buildSelectField({
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label,
-          style: const TextStyle(
-              fontFamily: "Poppins",
-              fontWeight: FontWeight.w600,
-              color: KademiColors.bleuProfond)),
+      Text(
+        label,
+        style: const TextStyle(
+          fontFamily: "Poppins",
+          fontWeight: FontWeight.w200,
+          color: KademiColors.bleuProfond,
+        ),
+      ),
       const SizedBox(height: 8),
       InkWell(
         onTap: onTap,
@@ -253,22 +262,27 @@ Widget _buildSelectField({
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-                color: KademiColors.bleuProfond.withOpacity(0.1)),
+              color: KademiColors.bleuProfond.withOpacity(0.1),
+            ),
           ),
           child: Row(
             children: [
               Icon(icon, color: KademiColors.bleuProfond.withOpacity(0.5)),
               const SizedBox(width: 15),
               Expanded(
-                child: Text(hint,
-                    style: TextStyle(
-                      fontFamily: "Poppins",
-                      color: KademiColors.bleuProfond.withOpacity(0.5),
-                      fontSize: 16,
-                    )),
+                child: Text(
+                  hint,
+                  style: TextStyle(
+                    fontFamily: "Poppins",
+                    color: KademiColors.bleuProfond.withOpacity(0.5),
+                    fontSize: 16,
+                  ),
+                ),
               ),
-              const Icon(Icons.keyboard_arrow_down,
-                  color: KademiColors.bleuProfond),
+              const Icon(
+                Icons.keyboard_arrow_down,
+                color: KademiColors.bleuProfond,
+              ),
             ],
           ),
         ),

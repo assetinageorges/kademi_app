@@ -175,7 +175,6 @@ class OnboardingPage extends StatelessWidget {
               color: KademiColors.bleuMoyen,
             ),
           ),
-          const Spacer(),
           const SizedBox(height: 80),
         ],
       ),

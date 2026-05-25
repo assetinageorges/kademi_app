@@ -119,8 +119,8 @@ class AuthProvider extends ChangeNotifier {
     try {
       await _authService.mettreAJourProfil(
         _currentUser!.id,
-        niveau: niveauChoisi,
-        photoUrl:  _currentUser!.photoUrl,
+        niveau: niveauChoisi, 
+        photoUrl: _currentUser!.photoUrl,
       );
       _currentUser = _currentUser!.copyWith(niveau: niveauChoisi);
       notifyListeners();
@@ -133,10 +133,18 @@ class AuthProvider extends ChangeNotifier {
 
   // ── PHOTO DE PROFIL ────────────────────────────────
   Future<void> updateProfilePhoto() async {
+    if (kIsWeb) {
+      debugPrint(
+        "La mise à jour de la photo de profil n'est pas encore prise en charge sur le web.",
+      );
+      return;
+    }
     final picker = ImagePicker();
     final XFile? fichier = await picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 50,
+      source: ImageSource.gallery, // l'OS Android gère déjà Caméra/Galerie
+      imageQuality: 70,
+      maxWidth: 800, // limite la taille pour Supabase
+      maxHeight: 800,
     );
 
     if (fichier == null || _currentUser == null) return;
@@ -150,7 +158,10 @@ class AuthProvider extends ChangeNotifier {
           .upload(
             nomFichier,
             File(fichier.path),
-            fileOptions: const FileOptions(upsert: true),
+            fileOptions: const FileOptions(
+              upsert: true,
+              contentType: 'image/jpeg',
+            ),
           );
 
       final String nouvelleUrl = _supabase.storage
@@ -166,7 +177,7 @@ class AuthProvider extends ChangeNotifier {
       _currentUser = _currentUser!.copyWith(photoUrl: nouvelleUrl);
       notifyListeners();
     } catch (e) {
-      debugPrint("Erreur upload photo : $e"); // ✅ debugPrint
+      debugPrint("Erreur upload photo : $e");
       rethrow;
     } finally {
       _setLoading(false);

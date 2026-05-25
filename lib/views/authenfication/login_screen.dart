@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:kademi_app/views/authenfication/signIn_screen.dart';
+import 'package:kademi_app/views/widgets-reutile/show_error.dart';
 import 'package:provider/provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -29,17 +30,17 @@ class _LoginScreenState extends State<LoginScreen> {
             IconButton(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(
-                Icons.arrow_back_ios_new_outlined,
+                Icons.arrow_back,
                 color: KademiColors.bleuProfond,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 70),
         const Icon(
           Icons.account_circle_outlined,
           size: 70,
-          color: KademiColors.bleuCyan, // ✅ bleuCyan → bleuAccent
+          color: KademiColors.bleuCyan, // bleuCyan → bleuAccent
         ),
         const Text(
           "Connexion",
@@ -56,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
           style: TextStyle(
             fontFamily: "Poppins",
             fontSize: 18,
+            fontWeight: FontWeight.w100,
             color: KademiColors.bleuMoyen,
           ),
         ),
@@ -66,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> {
           hint: "Saisis ton Email",
         ),
         const SizedBox(height: 20),
-        // ✅ Champ password avec toggle show/hide
+        // Champ password avec toggle show/hide
         TextField(
           controller: passwordController,
           obscureText: !_showPassword,
@@ -100,7 +102,25 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 40),
+        SizedBox(
+          child: TextButton(
+            onPressed: () {
+              // Action pour le bouton "Mot de passe oublié"
+            },
+            child: const Text(
+              "Mot de passe oublié ?",
+              style: TextStyle(
+                fontFamily: "Poppins",
+                fontSize: 12,
+                color: KademiColors.bleuCyan,
+                fontWeight: FontWeight.w100,
+              ),
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ),
+        const SizedBox(height: 60),
+
         SizedBox(
           width: double.infinity,
           height: 55,
@@ -110,12 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 : () async {
                     if (emailController.text.isEmpty ||
                         passwordController.text.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                              "Veuillez remplir tous les champs, champion!"),
-                        ),
-                      );
+                      SnackbarUtils.showError(context, "Veuillez remplir tous les champs");
                       return;
                     }
                     try {
@@ -144,13 +159,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     "Se connecter",
                     style: TextStyle(
                       fontFamily: "Poppins",
-                      fontSize: 20,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
           ),
         ),
-        const SizedBox(height: 40),
+        const SizedBox(height: 10),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -158,7 +173,8 @@ class _LoginScreenState extends State<LoginScreen> {
               "Pas encore de compte ? ",
               style: TextStyle(
                   fontFamily: "Poppins",
-                  fontSize: 14,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w100,
                   color: KademiColors.bleuMoyen),
             ),
             GestureDetector(
@@ -170,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 "S'inscrire",
                 style: TextStyle(
                   fontFamily: "Poppins",
-                  fontSize: 14,
+                  fontSize: 12,
                   color: KademiColors.bleuCyan, // ✅ couleur depuis palette
                   fontWeight: FontWeight.bold,
                 ),
@@ -178,6 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ],
         ),
+      
       ],
     );
 
@@ -189,10 +206,10 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, constraints) {
             if (isLargeScreen) {
               // Centré + largeur max 480 sur grand écran
-              return Center(
+              return SingleChildScrollView(
                 child: SizedBox(
                   width: 480,
-                  child: SingleChildScrollView(
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 40),
                     child: formulaire,
                   ),

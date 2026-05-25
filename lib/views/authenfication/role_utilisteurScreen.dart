@@ -19,7 +19,8 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
   Widget build(BuildContext context) {
     final bool isLargeScreen = MediaQuery.of(context).size.width >= 768;
 
-    Widget contenu = Column(
+    Widget contenu = SingleChildScrollView( 
+    child: Column(
       children: [
         const SizedBox(height: 20),
         const Center(
@@ -42,11 +43,12 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 16,
+              fontWeight: FontWeight.w100,
               color: KademiColors.bleuMoyen,
             ),
           ),
         ),
-        const SizedBox(height: 50),
+        const SizedBox(height: 20),
         RoleSelectionCarte(
           title: "Étudiant",
           description: "Accède aux annonces, au chat de ta classe et aux événements du campus.",
@@ -67,7 +69,7 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
           isSelected: _selectedRole == RoleUtilisateur.association,
           onTap: () => setState(() => _selectedRole = RoleUtilisateur.association),
         ),
-        const Spacer(),
+        const SizedBox(height: 20),
         SizedBox(
           width: double.infinity,
           height: 55,
@@ -94,6 +96,7 @@ class _RoleUtilisteurscreenState extends State<RoleUtilisteurscreen> {
         ),
         const SizedBox(height: 20),
       ],
+    ),
     );
 
     return Scaffold(
@@ -181,6 +184,7 @@ class RoleSelectionCarte extends StatelessWidget {
                       style: const TextStyle(
                         fontFamily: 'Poppins',
                         fontSize: 14,
+                        fontWeight: FontWeight.w100,
                         color: KademiColors.bleuMoyen,
                       )),
                 ],

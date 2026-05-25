@@ -38,33 +38,34 @@ class _SigninScreenState extends State<SigninScreen> {
 
     Widget formulaire = Column(
       children: [
-        const SizedBox(height: 40),
+        const SizedBox(height: 20),
         Row(
           children: [
             IconButton(
+              iconSize: 25,
               onPressed: () => Navigator.pop(context),
               icon: const Icon(
-                Icons.arrow_back_ios_new_outlined,
+                Icons.arrow_back,
                 color: KademiColors.bleuProfond,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 15),
+        const SizedBox(height: 35),
         _buildHeader(),
-        const SizedBox(height: 20),
+        const SizedBox(height: 40),
         _buildSignInTextField(
           controller: _nomController,
           hintText: "Nom et prénoms",
           icon: Icons.person,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 15),
         _buildSignInTextField(
           controller: _emailController,
           hintText: "Email",
           icon: Icons.email,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 15),
 
         // ✅ Password avec toggle
         _buildPasswordField(
@@ -73,7 +74,7 @@ class _SigninScreenState extends State<SigninScreen> {
           showPassword: _showPassword,
           onToggle: () => setState(() => _showPassword = !_showPassword),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 15),
 
         // ✅ Confirm password avec toggle
         _buildPasswordField(
@@ -83,7 +84,7 @@ class _SigninScreenState extends State<SigninScreen> {
           onToggle: () => setState(() => _showPasswordVal = !_showPasswordVal),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 60),
         SizedBox(
           width: double.infinity,
           height: 55,
@@ -103,13 +104,13 @@ class _SigninScreenState extends State<SigninScreen> {
                       return;
                     }
                     if (pass != passConfirm) {
-                      // ✅ Une seule vérification (doublon supprimé)
+                      //  Une seule vérification (doublon supprimé)
                       SnackbarUtils.showError(context,
                           "Les mots de passe ne correspondent pas");
                       return;
                     }
                     if (pass.length < 8) {
-                      // ✅ 8 caractères minimum (cohérent avec validators.dart)
+                      //  8 caractères minimum (cohérent avec validators.dart)
                       SnackbarUtils.showError(context,
                           "Le mot de passe doit faire au moins 8 caractères");
                       return;
@@ -144,7 +145,7 @@ class _SigninScreenState extends State<SigninScreen> {
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        color: KademiColors.bleuClair, strokeWidth: 2),
+                        color: KademiColors.bleuCyan, strokeWidth: 2),
                   )
                 : const Text(
                     "S'inscrire",
@@ -163,7 +164,8 @@ class _SigninScreenState extends State<SigninScreen> {
               "Tu as déjà un compte ? ",
               style: TextStyle(
                   fontFamily: "Poppins",
-                  fontSize: 14,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w100,
                   color: KademiColors.bleuMoyen),
             ),
             GestureDetector(
@@ -175,7 +177,7 @@ class _SigninScreenState extends State<SigninScreen> {
                 "Connecte-toi",
                 style: TextStyle(
                   fontFamily: "Poppins",
-                  fontSize: 14,
+                  fontSize: 13,
                   color: KademiColors.bleuCyan, 
                   fontWeight: FontWeight.bold,
                 ),
@@ -224,13 +226,14 @@ Widget _buildHeader() {
           ),
         ),
       ),
-      const SizedBox(height: 5),
+      // const SizedBox(height: 5),
       Text(
         "Rejoins la communauté Kademi",
         textAlign: TextAlign.center,
         style: TextStyle(
           fontFamily: "Poppins",
           fontSize: 16,
+          fontWeight: FontWeight.w100,
           color: KademiColors.bleuMoyen,
         ),
       ),
@@ -266,7 +269,7 @@ Widget _buildSignInTextField({
   );
 }
 
-// ✅ Champ password dédié avec toggle show/hide
+// Champ password dédié avec toggle show/hide
 Widget _buildPasswordField({
   required TextEditingController controller,
   required String hintText,

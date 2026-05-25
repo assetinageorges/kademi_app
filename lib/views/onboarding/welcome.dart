@@ -37,7 +37,7 @@ class WelcomeScreen extends StatelessWidget {
               child: Column(
                 children: [
                   // ✅ Chemin corrigé
-                  Image.asset("assets/logo/LogoClair.png", width: 120),
+                  Image.asset("assets/images/logo/LogoClair.png", width: 120),
                   const SizedBox(height: 10),
                   const Text(
                     "Kademi",
@@ -59,17 +59,17 @@ class WelcomeScreen extends StatelessWidget {
           "Bienvenue sur Kademi !",
           style: TextStyle(
             fontSize: 24,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w100,
             fontFamily: "Poppins",
             color: KademiColors.bleuProfond,
           ),
         ),
-        const SizedBox(height: 8),
         const Text(
           "La plateforme des étudiants togolais",
           style: TextStyle(
             fontSize: 14,
             fontFamily: "Poppins",
+            fontWeight: FontWeight.w500,
             color: KademiColors.bleuMoyen,
           ),
         ),

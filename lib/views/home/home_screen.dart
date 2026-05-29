@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+
 import 'package:provider/provider.dart';
 import '../../data/providers/auth_provider.dart';
 import 'package:kademi_app/data/providers/feed_provider.dart';
 import '../../data/modeles/annonce_model.dart';
 import '../../data/modeles/post_model.dart';
-import 'package:kademi_app/views/widgets-reutile/creer_publication_sheet.dart';
+
+import 'package:kademi_app/views/widgets-reutile/creer_publication/creer_publication_sheet.dart';
 import 'package:kademi_app/views/widgets-reutile/post_card/post_card.dart';
 import 'package:kademi_app/views/widgets-reutile/annonce_card.dart';
+import 'package:kademi_app/views/home/widgets/onboarding_dialog.dart';
 import '../profile/profile_screen.dart';
 
 // ─── Filtre actif du feed ────────────────────────────────
@@ -23,12 +26,11 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen>
     with SingleTickerProviderStateMixin {
-  String? _selectedNiveau;
   int _currentIndex = 0;
   FeedFiltre _filtreActif = FeedFiltre.tout;
   late final AnimationController _fabController;
   late final Animation<double> _fabScale;
-
+  bool _dialogEstMontre = false;
   // ─────────────────────────────────────────────────────────
   @override
   void initState() {
@@ -38,7 +40,10 @@ class _HomeScreenState extends State<HomeScreen>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _fabScale = CurvedAnimation(parent: _fabController, curve: Curves.elasticOut);
+    _fabScale = CurvedAnimation(
+      parent: _fabController,
+      curve: Curves.elasticOut,
+    );
     _fabController.forward();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -53,11 +58,30 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
-  void _checkOnboarding() {
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final user = authProvider.currentUser;
+  void _checkOnboarding() async {
+    if(!mounted) return;
+    if (_dialogEstMontre) return;
+
+    final auth = context.read<AuthProvider>();
+    final user = auth.currentUser;
+
     if (user != null && (user.niveau == null || user.niveau!.isEmpty)) {
-      _showOnboardingDialog(user.name);
+      _dialogEstMontre = true;
+
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+
+      // Nouvelle signature avec callbacks — plus de Consumer dans le dialog
+      await OnboardingDialog.afficher(
+        context,
+        nom: user.name,
+        photoUrl: user.photoUrl,
+        onConfirmer: (niveau) =>
+            context.read<AuthProvider>().selectNiveau(niveau),
+        onUpdatePhoto: () => context.read<AuthProvider>().updateProfilePhoto(),
+      );
+
+      if (mounted) setState(() => _dialogEstMontre = false);
     }
   }
 
@@ -66,268 +90,6 @@ class _HomeScreenState extends State<HomeScreen>
     if (user != null) {
       context.read<FeedProvider>().initialiser(user);
     }
-  }
-
-  // ─── Dialogue onboarding ──────────────────────────────────
-  void _showOnboardingDialog(String name) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Consumer<AuthProvider>(
-        builder: (context, authProvider, _) {
-          final user = authProvider.currentUser;
-          return Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Titre avec icône
-                  Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: KademiColors.bleuProfond.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.school_outlined,
-                          color: KademiColors.bleuProfond,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'Complétez votre profil',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: KademiColors.bleuProfond,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Avatar
-                  GestureDetector(
-                    onTap: () => authProvider.updateProfilePhoto(),
-                    child: Stack(
-                      alignment: Alignment.bottomRight,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const LinearGradient(
-                              colors: [
-                                KademiColors.bleuCyan,
-                                KademiColors.bleuProfond,
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 44,
-                            backgroundColor: KademiColors.fondChamp,
-                            backgroundImage:
-                                (user?.photoUrl != null &&
-                                    user!.photoUrl!.isNotEmpty)
-                                ? NetworkImage(user.photoUrl!)
-                                : null,
-                            child: (user?.photoUrl == null ||
-                                    user!.photoUrl!.isEmpty)
-                                ? Text(
-                                    user?.name
-                                            .substring(0, 1)
-                                            .toUpperCase() ??
-                                        'K',
-                                    style: const TextStyle(
-                                      color: KademiColors.bleuProfond,
-                                      fontFamily: 'Poppins',
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 28,
-                                    ),
-                                  )
-                                : null,
-                          ),
-                        ),
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: KademiColors.bleuProfond,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.edit,
-                            size: 13,
-                            color: Colors.white,
-                          ),
-                        ),
-                        if (authProvider.isLoading)
-                          const Positioned.fill(
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: KademiColors.bleuCyan,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                      color: KademiColors.textePrincipal,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Dropdown niveau
-                  DropdownButtonFormField<String>(
-                    value: _selectedNiveau,
-                    decoration: InputDecoration(
-                      hintText: 'Sélectionnez votre niveau',
-                      hintStyle: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        color: KademiColors.texteSecondaire,
-                      ),
-                      filled: true,
-                      fillColor: KademiColors.fondChamp,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: KademiColors.bleuProfond,
-                          width: 1.5,
-                        ),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.school_outlined,
-                        color: KademiColors.bleuMoyen,
-                        size: 18,
-                      ),
-                    ),
-                    items: [
-                      'Licence 1',
-                      'Licence 2',
-                      'Licence 3',
-                      'Master 1',
-                      'Master 2',
-                    ]
-                        .map(
-                          (n) => DropdownMenuItem(
-                            value: n,
-                            child: Text(
-                              n,
-                              style: const TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setState(() => _selectedNiveau = v),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Bouton confirmer
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: KademiColors.bleuProfond,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                      ),
-                      onPressed:
-                          _selectedNiveau == null || authProvider.isLoading
-                          ? null
-                          : () async {
-                              try {
-                                await authProvider.selectNiveau(
-                                  _selectedNiveau!,
-                                );
-                                if (context.mounted && Navigator.canPop(context)) {
-                                  Navigator.pop(context);
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text('Erreur : ${e.toString()}'),
-                                      backgroundColor: KademiColors.erreur,
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      child: authProvider.isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text(
-                              'Confirmer',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontFamily: 'Poppins',
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      'Plus tard',
-                      style: TextStyle(
-                        color: KademiColors.texteSecondaire,
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 
   // ─── BUILD PRINCIPAL ──────────────────────────────────────
@@ -455,10 +217,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
 
                 // ── Recherche ──────────────────────────
-                _AppBarIconButton(
-                  icon: Icons.search_rounded,
-                  onTap: () {},
-                ),
+                _AppBarIconButton(icon: Icons.search_rounded, onTap: () {}),
                 const SizedBox(width: 6),
 
                 // ── Notifications ──────────────────────
@@ -476,8 +235,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   // ─── BOTTOM NAV ──────────────────────────────────────────
-  // NOTE : On laisse BottomAppBar gérer sa propre hauteur (kBottomNavigationBarHeight)
-  // sans SizedBox ni SafeArea imbriqué — c'était la cause du overflow de 11px.
+  // NOTE : BottomAppBar gére sa propre hauteur (kBottomNavigationBarHeight)
+  // sans SizedBox ni SafeArea imbriqué —
   Widget _buildBottomNav() {
     return BottomAppBar(
       color: Colors.white,
@@ -567,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen>
           // ── Filtres chips ──────────────────────────
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
           SliverToBoxAdapter(child: _buildFiltreChips()),
-
+          SliverToBoxAdapter(child: const SizedBox(height: 14)),
           // ── Bannière urgente ───────────────────────
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
           SliverPadding(
@@ -601,10 +360,34 @@ class _HomeScreenState extends State<HomeScreen>
           child: Column(
             children: [
               const SizedBox(height: 16),
-              _SideNavItem(icon: Icons.home_rounded, label: 'Accueil', index: 0, currentIndex: _currentIndex, onTap: () => setState(() => _currentIndex = 0)),
-              _SideNavItem(icon: Icons.campaign_rounded, label: 'Annonces', index: 1, currentIndex: _currentIndex, onTap: () => setState(() => _currentIndex = 1)),
-              _SideNavItem(icon: Icons.chat_bubble_rounded, label: 'Messagerie', index: 2, currentIndex: _currentIndex, onTap: () => setState(() => _currentIndex = 2)),
-              _SideNavItem(icon: Icons.person_rounded, label: 'Profil', index: 3, currentIndex: _currentIndex, onTap: () => setState(() => _currentIndex = 3)),
+              _SideNavItem(
+                icon: Icons.home_rounded,
+                label: 'Accueil',
+                index: 0,
+                currentIndex: _currentIndex,
+                onTap: () => setState(() => _currentIndex = 0),
+              ),
+              _SideNavItem(
+                icon: Icons.campaign_rounded,
+                label: 'Annonces',
+                index: 1,
+                currentIndex: _currentIndex,
+                onTap: () => setState(() => _currentIndex = 1),
+              ),
+              _SideNavItem(
+                icon: Icons.chat_bubble_rounded,
+                label: 'Messagerie',
+                index: 2,
+                currentIndex: _currentIndex,
+                onTap: () => setState(() => _currentIndex = 2),
+              ),
+              _SideNavItem(
+                icon: Icons.person_rounded,
+                label: 'Profil',
+                index: 3,
+                currentIndex: _currentIndex,
+                onTap: () => setState(() => _currentIndex = 3),
+              ),
             ],
           ),
         ),
@@ -650,9 +433,21 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
                 const SizedBox(height: 12),
-                _buildSideAnnonceCard('URGENT', 'Changement de salle TD', KademiColors.erreur),
-                _buildSideAnnonceCard('DOCUMENT', 'Planning examens S2', KademiColors.bleuCyan),
-                _buildSideAnnonceCard('RAPPEL', 'Remise dossiers de stage', KademiColors.avertissement),
+                _buildSideAnnonceCard(
+                  'URGENT',
+                  'Changement de salle TD',
+                  KademiColors.erreur,
+                ),
+                _buildSideAnnonceCard(
+                  'DOCUMENT',
+                  'Planning examens S2',
+                  KademiColors.bleuCyan,
+                ),
+                _buildSideAnnonceCard(
+                  'RAPPEL',
+                  'Remise dossiers de stage',
+                  KademiColors.avertissement,
+                ),
               ],
             ),
           ),
@@ -718,9 +513,21 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _buildStoriesSection() {
     final List<_StoryData> stories = [
       _StoryData(label: 'Ma story', initials: '+', isAdd: true),
-      _StoryData(label: 'BDE Lomé', initials: 'BDE', color: const Color(0xFF1D9E75)),
-      _StoryData(label: 'ESJ Club', initials: 'ESJ', color: const Color(0xFF378ADD)),
-      _StoryData(label: 'ACM Togo', initials: 'ACM', color: const Color(0xFF7F77DD)),
+      _StoryData(
+        label: 'BDE Lomé',
+        initials: 'BDE',
+        color: const Color(0xFF1D9E75),
+      ),
+      _StoryData(
+        label: 'ESJ Club',
+        initials: 'ESJ',
+        color: const Color(0xFF378ADD),
+      ),
+      _StoryData(
+        label: 'ACM Togo',
+        initials: 'ACM',
+        color: const Color(0xFF7F77DD),
+      ),
       _StoryData(label: 'FLET', initials: 'FL', color: const Color(0xFFE05C4B)),
     ];
 
@@ -795,8 +602,7 @@ class _HomeScreenState extends State<HomeScreen>
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 10,
-                      fontWeight:
-                          s.isAdd ? FontWeight.w400 : FontWeight.w500,
+                      fontWeight: s.isAdd ? FontWeight.w400 : FontWeight.w500,
                       color: s.isAdd
                           ? KademiColors.texteSecondaire
                           : KademiColors.textePrincipal,
@@ -872,8 +678,7 @@ class _HomeScreenState extends State<HomeScreen>
                     style: TextStyle(
                       fontFamily: 'Poppins',
                       fontSize: 12,
-                      fontWeight:
-                          actif ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: actif ? FontWeight.w600 : FontWeight.w400,
                       color: actif
                           ? Colors.white
                           : KademiColors.texteSecondaire,
@@ -1199,10 +1004,7 @@ class _AppBarIconButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: KademiColors.fondChamp,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: KademiColors.separateur,
-                width: 1,
-              ),
+              border: Border.all(color: KademiColors.separateur, width: 1),
             ),
             child: Icon(icon, color: KademiColors.bleuProfond, size: 20),
           ),
@@ -1388,7 +1190,9 @@ class _SideNavItem extends StatelessWidget {
           fontFamily: 'Poppins',
           fontSize: 13,
           fontWeight: active ? FontWeight.w600 : FontWeight.normal,
-          color: active ? KademiColors.bleuProfond : KademiColors.texteSecondaire,
+          color: active
+              ? KademiColors.bleuProfond
+              : KademiColors.texteSecondaire,
         ),
       ),
       selected: active,
@@ -1457,9 +1261,9 @@ class _AnimatedFeedItemState extends State<_AnimatedFeedItem>
 
   @override
   Widget build(BuildContext context) => FadeTransition(
-        opacity: _opacity,
-        child: SlideTransition(position: _slide, child: widget.child),
-      );
+    opacity: _opacity,
+    child: SlideTransition(position: _slide, child: widget.child),
+  );
 }
 
 /// Skeleton loader du feed
@@ -1627,7 +1431,10 @@ class _FeedErreur extends StatelessWidget {
             icon: const Icon(Icons.refresh_rounded, size: 16),
             label: const Text(
               'Réessayer',
-              style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontWeight: FontWeight.w600,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: KademiColors.bleuProfond,

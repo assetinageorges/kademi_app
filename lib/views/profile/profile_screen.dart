@@ -38,36 +38,40 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   @override
   Widget build(BuildContext context) {
-    final user =
-        context.select((AuthProvider p) => p.currentUser);
+    // Use Selector to safely access provider during navigation transitions
+    final user = Selector<AuthProvider, UserModel?>(
+      selector: (_, auth) => auth.currentUser,
+      builder: (_, user, __) {
+        if (user == null) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(color: KademiColors.bleuProfond),
+            ),
+          );
+        }
 
-    if (user == null) {
-      return const Scaffold(
-        body: Center(
-          child: CircularProgressIndicator(color: KademiColors.bleuProfond),
-        ),
-      );
-    }
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light, // icônes blanches sur cover
-      ),
-      child: Scaffold(
-        backgroundColor: KademiColors.fondGeneral,
-        body: NestedScrollView(
-          headerSliverBuilder: (_, __) => [_buildSliverHeader(user)],
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _OngletPublications(user: user),
-              _OngletDetails(user: user),
-            ],
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
           ),
-        ),
-      ),
+          child: Scaffold(
+            backgroundColor: KademiColors.fondGeneral,
+            body: NestedScrollView(
+              headerSliverBuilder: (_, __) => [_buildSliverHeader(user)],
+              body: TabBarView(
+                controller: _tabController,
+                children: [
+                  _OngletPublications(user: user),
+                  _OngletDetails(user: user),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
+    return user;
   }
 
   // ─── SLIVER HEADER ───────────────────────────────────────
@@ -101,18 +105,16 @@ class _ProfileScreenState extends State<ProfileScreen>
       ),
 
       // ── Titre condensé (visible quand scroll) ──────
-      title: Consumer<AuthProvider>(
-        builder: (_, auth, __) => AnimatedOpacity(
-          opacity: 1.0,
-          duration: const Duration(milliseconds: 200),
-          child: Text(
-            auth.currentUser?.name ?? '',
-            style: const TextStyle(
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-              color: KademiColors.textePrincipal,
-            ),
+      title: AnimatedOpacity(
+        opacity: 1.0,
+        duration: const Duration(milliseconds: 200),
+        child: Text(
+          user.name,
+          style: const TextStyle(
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            color: KademiColors.textePrincipal,
           ),
         ),
       ),
@@ -159,16 +161,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                         ProfileSettingsSheet.afficher(context, user),
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
 
                   // Stats bar
-                  ProfileStatsBar(
-                    nbPublications: '$nbPosts',
-                    universite: user.university,
-                    departement: user.departement,
-                  ),
+                  // ProfileStatsBar(
+                  //   nbPublications: '$nbPosts',
+                  //   universite: user.university,
+                  //   departement: user.departement,
+                  // ),
 
-                  const SizedBox(height: 12),
+                  // const SizedBox(height: 12),
                 ],
               ),
             );

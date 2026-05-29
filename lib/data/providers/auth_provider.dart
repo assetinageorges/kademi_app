@@ -1,7 +1,7 @@
-// auth_provider.dart
+// lib/data/providers/auth_provider.dart
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/user_model.dart';
@@ -13,10 +13,14 @@ class AuthProvider extends ChangeNotifier {
 
   UserModel? _currentUser;
   bool _isLoading = false;
+  bool _estHorsLigne = false; // ← nouveau : état réseau
+  String? _erreurReseau; // ← nouveau : message à afficher dans l'UI
 
   UserModel? get currentUser => _currentUser;
   bool get isLoading => _isLoading;
   bool get isAuthenticated => _currentUser != null;
+  bool get estHorsLigne => _estHorsLigne;
+  String? get erreurReseau => _erreurReseau;
 
   // Infos académiques temporaires (onboarding multi-étapes)
   String? _selectedUniversity;
@@ -29,37 +33,52 @@ class AuthProvider extends ChangeNotifier {
   String? get selectedDepartement => _selectedDepartement;
   RoleUtilisateur get selectedRole => _selectedRole;
 
-  // Constructeur safe — pas d'async non awaité
   AuthProvider() {
     _initialiser();
   }
 
+  // ── INITIALISATION AU DÉMARRAGE ──────────────────────────
   Future<void> _initialiser() async {
     final sessionUser = _supabase.auth.currentUser;
-    if (sessionUser != null) {
-      _currentUser = await _authService.obtenirProfil(sessionUser.id);
+    if (sessionUser == null) return;
+
+    final profil = await _authService.obtenirProfil(sessionUser.id);
+
+    // ✅ addPostFrameCallback : notifyListeners() ne sera appelé
+    // qu'après que le premier frame soit entièrement construit.
+    // Évite le crash "dirty widget in wrong build scope" au démarrage.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _currentUser = profil ?? _userDepuisSession(sessionUser);
+      _estHorsLigne = profil == null;
+      _erreurReseau = profil == null
+          ? 'Mode hors ligne — certaines données peuvent être incomplètes.'
+          : null;
       notifyListeners();
+    });
+  }
+
+  // ── CONNEXION ────────────────────────────────────────────
+  Future<void> login(String email, String password) async {
+    _setLoading(true);
+    try {
+      final user = await _authService.connecterAvecEmail(email, password);
+      if (user != null) {
+        final profil = await _authService.obtenirProfil(user.id);
+        _currentUser = profil ?? _userDepuisSession(user);
+        _estHorsLigne = profil == null;
+        _erreurReseau = profil == null
+            ? 'Connecté, mais profil non chargé (hors ligne).'
+            : null;
+        notifyListeners();
+      }
+    } catch (e) {
+      rethrow;
+    } finally {
+      _setLoading(false);
     }
   }
 
-  void setAcademicInfo({
-    required String university,
-    required String domaine,
-    required String departement,
-  }) {
-    _selectedUniversity = university;
-    _selectedDomain = domaine;
-    _selectedDepartement = departement;
-    notifyListeners();
-  }
-
-  // Setter pour le rôle (écran role_selection)
-  void setRole(RoleUtilisateur role) {
-    _selectedRole = role;
-    notifyListeners();
-  }
-
-  // ── INSCRIPTION ────────────────────────────────────
+  // ── INSCRIPTION ──────────────────────────────────────────
   Future<void> registerComplete({
     required String name,
     required String email,
@@ -67,14 +86,14 @@ class AuthProvider extends ChangeNotifier {
   }) async {
     _setLoading(true);
     try {
-      final UserModel donneesInitiales = UserModel(
+      final donneesInitiales = UserModel(
         id: '',
         name: name,
         email: email,
         university: _selectedUniversity ?? '',
         domaine: _selectedDomain ?? '',
         departement: _selectedDepartement ?? 'Général',
-        role: _selectedRole, // ✅ rôle transmis
+        role: _selectedRole,
       );
 
       final user = await _authService.inscrireAvecEmail(
@@ -96,30 +115,14 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ── CONNEXION ──────────────────────────────────────
-  Future<void> login(String email, String password) async {
-    _setLoading(true);
-    try {
-      final user = await _authService.connecterAvecEmail(email, password);
-      if (user != null) {
-        _currentUser = await _authService.obtenirProfil(user.id);
-        notifyListeners();
-      }
-    } catch (e) {
-      rethrow;
-    } finally {
-      _setLoading(false);
-    }
-  }
-
-  // ── MISE À JOUR DU NIVEAU ──────────────────────────
+  // ── MISE À JOUR DU NIVEAU ────────────────────────────────
   Future<void> selectNiveau(String niveauChoisi) async {
     if (_currentUser == null) return;
     _setLoading(true);
     try {
       await _authService.mettreAJourProfil(
         _currentUser!.id,
-        niveau: niveauChoisi, 
+        niveau: niveauChoisi,
         photoUrl: _currentUser!.photoUrl,
       );
       _currentUser = _currentUser!.copyWith(niveau: niveauChoisi);
@@ -131,19 +134,18 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  // ── PHOTO DE PROFIL ────────────────────────────────
+  // ── PHOTO DE PROFIL ──────────────────────────────────────
   Future<void> updateProfilePhoto() async {
     if (kIsWeb) {
-      debugPrint(
-        "La mise à jour de la photo de profil n'est pas encore prise en charge sur le web.",
-      );
+      debugPrint('Upload photo non supporté sur web pour le moment.');
       return;
     }
+
     final picker = ImagePicker();
     final XFile? fichier = await picker.pickImage(
-      source: ImageSource.gallery, // l'OS Android gère déjà Caméra/Galerie
+      source: ImageSource.gallery,
       imageQuality: 70,
-      maxWidth: 800, // limite la taille pour Supabase
+      maxWidth: 800,
       maxHeight: 800,
     );
 
@@ -153,11 +155,13 @@ class AuthProvider extends ChangeNotifier {
     try {
       final String nomFichier = '${_currentUser!.id}/profile_picture.jpg';
 
+      // Upload binaire — compatible Web + Mobile
+      final bytes = await fichier.readAsBytes();
       await _supabase.storage
           .from('avatars')
-          .upload(
+          .uploadBinary(
             nomFichier,
-            File(fichier.path),
+            bytes,
             fileOptions: const FileOptions(
               upsert: true,
               contentType: 'image/jpeg',
@@ -170,21 +174,42 @@ class AuthProvider extends ChangeNotifier {
 
       await _authService.mettreAJourProfil(
         _currentUser!.id,
-        niveau: _currentUser!.niveau,
         photoUrl: nouvelleUrl,
       );
 
       _currentUser = _currentUser!.copyWith(photoUrl: nouvelleUrl);
       notifyListeners();
+    } on AuthRetryableFetchException {
+      throw Exception('Pas de connexion. Photo non sauvegardée.');
     } catch (e) {
-      debugPrint("Erreur upload photo : $e");
+      debugPrint('Erreur upload photo : $e');
       rethrow;
     } finally {
       _setLoading(false);
     }
   }
 
-  // ── DÉCONNEXION ────────────────────────────────────
+  // ── RÉESSAYER LA CONNEXION RÉSEAU ────────────────────────
+  // Appelé depuis l'UI quand l'utilisateur appuie sur "Réessayer"
+  Future<void> reessayerConnexion() async {
+    if (_currentUser == null) return;
+    _setLoading(true);
+    try {
+      final profil = await _authService.obtenirProfil(_currentUser!.id);
+      if (profil != null) {
+        _currentUser = profil;
+        _estHorsLigne = false;
+        _erreurReseau = null;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Toujours hors ligne — on ne fait rien
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // ── DÉCONNEXION ──────────────────────────────────────────
   Future<void> logout() async {
     await _authService.seDeconnecter();
     _currentUser = null;
@@ -192,11 +217,52 @@ class AuthProvider extends ChangeNotifier {
     _selectedDomain = null;
     _selectedDepartement = null;
     _selectedRole = RoleUtilisateur.etudiant;
+    _estHorsLigne = false;
+    _erreurReseau = null;
     notifyListeners();
   }
 
+  // ── SETTERS ONBOARDING ───────────────────────────────────
+  void setAcademicInfo({
+    required String university,
+    required String domaine,
+    required String departement,
+  }) {
+    _selectedUniversity = university;
+    _selectedDomain = domaine;
+    _selectedDepartement = departement;
+    notifyListeners();
+  }
+
+  void setRole(RoleUtilisateur role) {
+    _selectedRole = role;
+    notifyListeners();
+  }
+
+  // ── HELPERS PRIVÉS ───────────────────────────────────────
   void _setLoading(bool valeur) {
     _isLoading = valeur;
     notifyListeners();
+  }
+
+  // Construit un UserModel minimal depuis la session Supabase
+  // quand le profil Supabase n'est pas accessible (hors ligne).
+  UserModel _userDepuisSession(User sessionUser) {
+    final meta = sessionUser.userMetadata ?? {};
+    final nom =
+        meta['name'] as String? ??
+        meta['full_name'] as String? ??
+        meta['username'] as String? ??
+        (sessionUser.email?.split('@').first ?? 'Utilisateur');
+
+    return UserModel(
+      id: sessionUser.id,
+      name: nom,
+      email: sessionUser.email ?? '',
+      university: '',
+      domaine: '',
+      departement: '',
+      role: RoleUtilisateur.etudiant,
+    );
   }
 }

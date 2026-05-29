@@ -1,5 +1,4 @@
 // data/services/publication_service.dart
-
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,13 +10,13 @@ import '../modeles/evenement_model.dart';
 class PublicationService {
   final SupabaseClient _supabase = Supabase.instance.client;
 
-  // ── POSTS ───────────────────────────────────────────────
+  // ── POSTS ────────────────────────────────────────────────
 
   Future<void> creerPost(PostModel post) async {
     try {
       await _supabase.from('posts').insert(post.versMap());
     } catch (e) {
-      debugPrint("Erreur création post : $e");
+      debugPrint('Erreur création post : $e');
       rethrow;
     }
   }
@@ -30,13 +29,13 @@ class PublicationService {
         .map((data) => data.map(PostModel.depuisMap).toList());
   }
 
-  // ── ANNONCES (délégué) ──────────────────────────────────
+  // ── ANNONCES (délégué) ───────────────────────────────────
 
   Future<void> creerAnnonce(AnnonceModel annonce) async {
     try {
       await _supabase.from('annonces').insert(annonce.versMap());
     } catch (e) {
-      debugPrint("Erreur création annonce : $e");
+      debugPrint('Erreur création annonce : $e');
       rethrow;
     }
   }
@@ -50,13 +49,13 @@ class PublicationService {
         .map((data) => data.map(AnnonceModel.depuisMap).toList());
   }
 
-  // ── ÉVÉNEMENTS (association) ────────────────────────────
+  // ── ÉVÉNEMENTS (association) ─────────────────────────────
 
   Future<void> creerEvenement(EvenementModel evenement) async {
     try {
       await _supabase.from('evenements').insert(evenement.versMap());
     } catch (e) {
-      debugPrint("Erreur création événement : $e");
+      debugPrint('Erreur création événement : $e');
       rethrow;
     }
   }
@@ -69,33 +68,81 @@ class PublicationService {
         .map((data) => data.map(EvenementModel.depuisMap).toList());
   }
 
-  // ── UPLOAD IMAGE ────────────────────────────────────────
-
+  // ── UPLOAD IMAGE ─────────────────────────────────────────
+  /// Uploade une image depuis [source] (galerie ou caméra) vers Supabase Storage.
+  ///
+  /// [onProgress] : callback 0.0 → 1.0 pour la barre de progression.
+  /// Fonctionne sur **mobile ET web** (utilise `uploadBinary` sur web).
   Future<String?> uploaderImage({
     required String bucket,
     required String uid,
     required String dossier,
+    required ImageSource source,
+    void Function(double progress)? onProgress,
   }) async {
     try {
       final picker = ImagePicker();
       final XFile? fichier = await picker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 70,
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1080,
       );
-      if (fichier == null) return null;
+      if (fichier == null) return null; // Annulé par l'utilisateur
 
-      final String chemin = '$uid/$dossier/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // Début upload → 10 %
+      onProgress?.call(0.1);
 
-      await _supabase.storage.from(bucket).upload(
+      final String extension = fichier.path.split('.').last.toLowerCase();
+      final String chemin =
+          '$uid/$dossier/${DateTime.now().millisecondsSinceEpoch}.$extension';
+
+      // ── Lecture des bytes (compatible Web + Mobile) ──────
+      final Uint8List bytes = await fichier.readAsBytes();
+      onProgress?.call(0.4);
+
+      // ── Upload binaire → fonctionne partout ──────────────
+      await _supabase.storage.from(bucket).uploadBinary(
         chemin,
-        File(fichier.path),
-        fileOptions: const FileOptions(upsert: true),
+        bytes,
+        fileOptions: FileOptions(
+          upsert: true,
+          contentType: 'image/$extension',
+        ),
       );
+      onProgress?.call(0.9);
 
-      return _supabase.storage.from(bucket).getPublicUrl(chemin);
-    } catch (e) {
-      debugPrint("Erreur upload image : $e");
+      final String url =
+          _supabase.storage.from(bucket).getPublicUrl(chemin);
+      onProgress?.call(1.0);
+
+      return url;
+    } on StorageException catch (e) {
+      debugPrint('Supabase Storage error : ${e.message}');
       rethrow;
+    } catch (e) {
+      debugPrint('Erreur upload image : $e');
+      rethrow;
+    }
+  }
+
+  // ── SUPPRIMER IMAGE ──────────────────────────────────────
+  /// Supprime un fichier du Storage à partir de son URL publique.
+  Future<void> supprimerImage({
+    required String bucket,
+    required String url,
+  }) async {
+    try {
+      // Extrait le chemin relatif depuis l'URL publique
+      final uri = Uri.parse(url);
+      final segments = uri.pathSegments;
+      // URL pattern: .../storage/v1/object/public/{bucket}/{chemin}
+      final bucketIndex = segments.indexOf(bucket);
+      if (bucketIndex == -1) return;
+      final chemin = segments.sublist(bucketIndex + 1).join('/');
+      await _supabase.storage.from(bucket).remove([chemin]);
+    } catch (e) {
+      debugPrint('Erreur suppression image : $e');
+      // Non bloquant — on ne rethrow pas
     }
   }
 }

@@ -90,7 +90,7 @@ class _StatItem extends StatelessWidget {
             color: couleur.withOpacity(0.1),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 16, color: couleur),
+          child: Icon(icon, size: 16, color: couleur, applyTextScaling: false),
         ),
         const SizedBox(height: 6),
         Text(

@@ -13,6 +13,7 @@ import 'package:kademi_app/views/widgets-reutile/post_card/post_card.dart';
 import 'package:kademi_app/views/widgets-reutile/annonce_card.dart';
 import 'package:kademi_app/views/home/widgets/onboarding_dialog.dart';
 import '../profile/profile_screen.dart';
+import '../documents/documents_screen.dart';
 
 // ─── Filtre actif du feed ────────────────────────────────
 enum FeedFiltre { tout, maPromo, annonces, documents, evenements }
@@ -217,7 +218,14 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
 
                 // ── Recherche ──────────────────────────
-                _AppBarIconButton(icon: Icons.search_rounded, onTap: () {}),
+                _AppBarIconButton(
+                  icon: Icons.article_rounded, 
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+                    );
+                  }),
                 const SizedBox(width: 6),
 
                 // ── Notifications ──────────────────────

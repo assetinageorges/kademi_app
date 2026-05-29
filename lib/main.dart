@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/providers/auth_provider.dart';
 import 'data/providers/feed_provider.dart';
+import 'data/providers/document_provider.dart';
 
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
@@ -34,7 +35,8 @@ void main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
-         ChangeNotifierProvider(create: (_) => FeedProvider()),
+        ChangeNotifierProvider(create: (_) => FeedProvider()),
+        ChangeNotifierProvider(create: (_) => DocumentProvider()),
         // CampusProvider et ChatProvider à ajouter ici
       ],
       child: KademiApp(theme: theme),
@@ -52,7 +54,7 @@ class KademiApp extends StatelessWidget {
       title: 'Kademi',
       debugShowCheckedModeBanner: false,
       theme: theme,
-      // ✅ Redirection intelligente selon l'état de session
+      // Redirection selon l'état de session
       home: const _AuthGate(),
       routes: {
         "/onboarding": (context) => const EcranDeBienvenu(),

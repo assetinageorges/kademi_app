@@ -32,7 +32,9 @@ class ProfileSettingsSheet extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: EdgeInsets.fromLTRB(
-        20, 16, 20,
+        20,
+        16,
+        20,
         MediaQuery.of(context).viewInsets.bottom + 32,
       ),
       child: Column(
@@ -92,8 +94,9 @@ class ProfileSettingsSheet extends StatelessWidget {
                   child: CircleAvatar(
                     radius: 24,
                     backgroundColor: KademiColors.bleuMoyen,
-                    backgroundImage:
-                        aPhoto ? NetworkImage(user.photoUrl!) : null,
+                    backgroundImage: aPhoto
+                        ? NetworkImage(user.photoUrl!)
+                        : null,
                     child: !aPhoto
                         ? Text(
                             user.name.length >= 2
@@ -238,10 +241,10 @@ class ProfileSettingsSheet extends StatelessWidget {
   }
 
   void _confirmerDeconnexion(BuildContext context) {
-    Navigator.pop(context);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -318,16 +321,27 @@ class ProfileSettingsSheet extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () async {
+                      final navigator = Navigator.of(context);
                       Navigator.pop(ctx);
-                      await context.read<AuthProvider>().logout();
-                      if (context.mounted) {
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const EcranDeBienvenu(),
-                          ),
-                          (route) => false,
-                        );
+                      try {
+                        await Provider.of<AuthProvider>(context, listen: false).logout();
+                        // Redirection sécurisée en utilisant notre référence sauvegardée
+                        navigator.pushAndRemoveUntil(
+                        MaterialPageRoute(
+                          builder: (_) => const EcranDeBienvenu(),
+                        ),
+                        (route) => false,
+                      );
+
+                      } catch (e) {
+                        // Afficher une snackbar d'erreur
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Erreur lors de la déconnexion.'),
+                            ),
+                          );
+                        }
                       }
                     },
                     style: ElevatedButton.styleFrom(

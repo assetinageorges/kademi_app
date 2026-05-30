@@ -14,6 +14,7 @@ import 'package:kademi_app/views/widgets-reutile/annonce_card.dart';
 import 'package:kademi_app/views/home/widgets/onboarding_dialog.dart';
 import '../profile/profile_screen.dart';
 import '../documents/documents_screen.dart';
+import '../campus/campus_screen.dart';
 
 // ─── Filtre actif du feed ────────────────────────────────
 enum FeedFiltre { tout, maPromo, annonces, documents, evenements }
@@ -269,11 +270,15 @@ class _HomeScreenState extends State<HomeScreen>
           _NavItem(
             iconInactif: Icons.campaign_outlined,
             iconActif: Icons.campaign_rounded,
-            label: 'Annonces',
+            label: 'Campus',
             index: 1,
             currentIndex: _currentIndex,
-            onTap: () => setState(() => _currentIndex = 1),
-          ),
+            onTap: () {  setState(() => _currentIndex = 1);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const CampusScreen()),
+              );
+           }),
           // Espace pour le FAB centré
           const SizedBox(width: 56),
           _NavItem(

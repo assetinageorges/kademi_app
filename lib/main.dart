@@ -10,6 +10,7 @@ import 'data/providers/auth_provider.dart';
 import 'data/providers/feed_provider.dart';
 import 'data/providers/document_provider.dart';
 import 'data/providers/campus_provider.dart';
+import 'data/providers/message_provider.dart';
 
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
@@ -39,6 +40,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => FeedProvider()),
         ChangeNotifierProvider(create: (_) => DocumentProvider()),
         ChangeNotifierProvider(create: (_) => CampusProvider()),
+        ChangeNotifierProvider(create: (_) => MessageProvider()),
         // CampusProvider et ChatProvider à ajouter ici
       ],
       child: KademiApp(theme: theme),

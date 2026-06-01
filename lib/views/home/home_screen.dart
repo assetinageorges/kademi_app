@@ -15,6 +15,7 @@ import 'package:kademi_app/views/home/widgets/onboarding_dialog.dart';
 import '../profile/profile_screen.dart';
 import '../documents/documents_screen.dart';
 import '../campus/campus_screen.dart';
+import '../messages/messages_screen.dart';
 
 // ─── Filtre actif du feed ────────────────────────────────
 enum FeedFiltre { tout, maPromo, annonces, documents, evenements }
@@ -61,7 +62,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _checkOnboarding() async {
-    if(!mounted) return;
+    if (!mounted) return;
     if (_dialogEstMontre) return;
 
     final auth = context.read<AuthProvider>();
@@ -220,13 +221,16 @@ class _HomeScreenState extends State<HomeScreen>
 
                 // ── Recherche ──────────────────────────
                 _AppBarIconButton(
-                  icon: Icons.article_rounded, 
+                  icon: Icons.article_rounded,
                   onTap: () {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (_) => const DocumentsScreen()),
+                      MaterialPageRoute(
+                        builder: (_) => const DocumentsScreen(),
+                      ),
                     );
-                  }),
+                  },
+                ),
                 const SizedBox(width: 6),
 
                 // ── Notifications ──────────────────────
@@ -273,12 +277,14 @@ class _HomeScreenState extends State<HomeScreen>
             label: 'Campus',
             index: 1,
             currentIndex: _currentIndex,
-            onTap: () {  setState(() => _currentIndex = 1);
+            onTap: () {
+              setState(() => _currentIndex = 1);
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => const CampusScreen()),
               );
-           }),
+            },
+          ),
           // Espace pour le FAB centré
           const SizedBox(width: 56),
           _NavItem(
@@ -287,7 +293,13 @@ class _HomeScreenState extends State<HomeScreen>
             label: 'Messages',
             index: 2,
             currentIndex: _currentIndex,
-            onTap: () => setState(() => _currentIndex = 2),
+            onTap: () {
+              setState(() => _currentIndex = 2);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const MessagesScreen()),
+              );
+            },
             badgeCount: 2,
           ),
           _NavItem(
@@ -340,13 +352,6 @@ class _HomeScreenState extends State<HomeScreen>
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
           SliverToBoxAdapter(child: _buildFiltreChips()),
           SliverToBoxAdapter(child: const SizedBox(height: 14)),
-          // ── Bannière urgente ───────────────────────
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverToBoxAdapter(child: _buildUrgentBanner()),
-          ),
-
           // ── Feed ───────────────────────────────────
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
           SliverPadding(
@@ -392,7 +397,9 @@ class _HomeScreenState extends State<HomeScreen>
                 label: 'Messagerie',
                 index: 2,
                 currentIndex: _currentIndex,
-                onTap: () => setState(() => _currentIndex = 2),
+                onTap: () {
+                  setState(() => _currentIndex = 2);
+                },
               ),
               _SideNavItem(
                 icon: Icons.person_rounded,
@@ -418,8 +425,6 @@ class _HomeScreenState extends State<HomeScreen>
                 _buildStoriesSection(),
                 const SizedBox(height: 14),
                 _buildFiltreChips(),
-                const SizedBox(height: 14),
-                _buildUrgentBanner(),
                 const SizedBox(height: 14),
                 _buildFeed(),
               ],
@@ -702,178 +707,6 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           );
         },
-      ),
-    );
-  }
-
-  // ─── BANNIÈRE URGENTE ─────────────────────────────────────
-  Widget _buildUrgentBanner() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFECACA), width: 1),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x08D32F2F),
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Barre colorée gauche
-              Container(width: 4, color: KademiColors.erreur),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Icône urgence
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: KademiColors.erreur.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.warning_amber_rounded,
-                          color: KademiColors.erreur,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: KademiColors.erreur,
-                                    borderRadius: BorderRadius.circular(5),
-                                  ),
-                                  child: const Text(
-                                    'URGENT',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontFamily: 'Poppins',
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'Il y a 23 min',
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 10,
-                                    color: KademiColors.texteSecondaire,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 5),
-                            const Text(
-                              'Changement de salle — TD Droit Privé',
-                              style: TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: KademiColors.textePrincipal,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            const Text(
-                              'Salle B204 · Demain 08h00',
-                              style: TextStyle(
-                                fontFamily: 'Poppins',
-                                fontSize: 11,
-                                color: KademiColors.texteSecondaire,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: BoxDecoration(
-                                    color: KademiColors.bleuProfond,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Center(
-                                    child: Text(
-                                      'AK',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 7,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                const Text(
-                                  'Délégué L2 Droit',
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 10,
-                                    color: KademiColors.texteSecondaire,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.verified_rounded,
-                                  size: 13,
-                                  color: Colors.amber.shade600,
-                                ),
-                                const Spacer(),
-                                // Vus
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.remove_red_eye_outlined,
-                                      size: 12,
-                                      color: KademiColors.texteSecondaire,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    const Text(
-                                      '47',
-                                      style: TextStyle(
-                                        fontFamily: 'Poppins',
-                                        fontSize: 10,
-                                        color: KademiColors.texteSecondaire,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

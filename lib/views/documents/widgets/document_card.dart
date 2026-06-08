@@ -16,17 +16,17 @@ class DocumentCard extends StatelessWidget {
     return Consumer<DocumentProvider>(
       builder: (context, provider, _) {
         final progression = provider.progressionPour(doc.id);
-        final enCours = provider.estEnTelechargeement(doc.id);
+        final enCours = provider.estEnTelechargement(doc.id);
 
         return Container(
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: doc.estTelecherge
+              color: doc.estTelecharge
                   ? KademiColors.bleuProfond.withOpacity(0.2)
                   : KademiColors.separateur,
-              width: doc.estTelecherge ? 1.2 : 0.8,
+              width: doc.estTelecharge ? 1.2 : 0.8,
             ),
             boxShadow: const [
               BoxShadow(
@@ -241,7 +241,7 @@ class _BoutonAction extends StatelessWidget {
     }
 
     // Déjà téléchargé → ouvrir ou supprimer
-    if (doc.estTelecherge) {
+    if (doc.estTelecharge) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [

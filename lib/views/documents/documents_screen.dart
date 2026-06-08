@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+import 'package:kademi_app/data/modeles/user_model.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:kademi_app/data/providers/document_provider.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'widgets/document_card.dart';
 import 'widgets/document_filtre.dart';
 import 'widgets/document_vide.dart';
+import 'widgets/upload_document_sheet.dart';
 
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
@@ -26,10 +28,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _charger();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
   }
 
   @override
@@ -41,36 +40,69 @@ class _DocumentsScreenState extends State<DocumentsScreen>
 
   void _charger() {
     final user = context.read<AuthProvider>().currentUser;
-    if (user != null) {
-      context.read<DocumentProvider>().charger(user);
+    if (user != null) context.read<DocumentProvider>().charger(user);
+  }
+
+  // ── Rôles autorisés à uploader ────────────────────────────
+  bool _peutUploader(UserModel? user) {
+    return user?.role == RoleUtilisateur.delegue ||
+        user?.role == RoleUtilisateur.association;
+  }
+
+  Future<void> _ouvrirUpload() async {
+    final success = await UploadDocumentSheet.afficher(context);
+    if (success == true && mounted) {
+      _tabController.animateTo(0);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthProvider>().currentUser;
+    final peutUploader = _peutUploader(user);
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
       ),
+      // ── On utilise Stack au lieu de Scaffold.floatingActionButton ──
+      // Raison : NestedScrollView absorbe les gestes et cache le FAB natif
       child: Scaffold(
         backgroundColor: KademiColors.fondGeneral,
-        body: NestedScrollView(
-          headerSliverBuilder: (_, __) => [_buildSliverHeader()],
-          body: TabBarView(
-            controller: _tabController,
-            children: [
-              _OngletTous(),
-              _OngletLocaux(),
-            ],
-          ),
+        body: Stack(
+          children: [
+            // ── Contenu principal ───────────────────────────
+            NestedScrollView(
+              headerSliverBuilder: (_, __) => [
+                _buildSliverHeader(peutUploader: peutUploader),
+              ],
+              body: TabBarView(
+                controller: _tabController,
+                children: [
+                  _OngletTous(),
+                  _OngletLocaux(),
+                ],
+              ),
+            ),
+
+            // ── FAB positionné manuellement en bas à droite ─
+            if (peutUploader)
+              Positioned(
+                right: 16,
+                bottom: 24,
+                child: SafeArea(
+                  child: _FabAjouter(onTap: _ouvrirUpload),
+                ),
+              ),
+          ],
         ),
       ),
     );
   }
 
-  // ─── SLIVER HEADER ───────────────────────────────────────
-  Widget _buildSliverHeader() {
+  // ─── SLIVER HEADER ────────────────────────────────────────
+  Widget _buildSliverHeader({required bool peutUploader}) {
     return SliverAppBar(
       expandedHeight: 0,
       pinned: true,
@@ -79,8 +111,8 @@ class _DocumentsScreenState extends State<DocumentsScreen>
       surfaceTintColor: Colors.white,
       elevation: 0,
       shadowColor: const Color(0x14000000),
+      automaticallyImplyLeading: false,
 
-      // Bouton retour
       leading: Padding(
         padding: const EdgeInsets.all(8),
         child: GestureDetector(
@@ -110,7 +142,29 @@ class _DocumentsScreenState extends State<DocumentsScreen>
       ),
 
       actions: [
-        // Bouton refresh
+        // ── Bouton + AppBar (délégué / association) ───────────
+        if (peutUploader)
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: GestureDetector(
+              onTap: _ouvrirUpload,
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: KademiColors.bleuProfond,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.add_rounded,
+                  size: 22,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+
+        // ── Bouton refresh ────────────────────────────────────
         Padding(
           padding: const EdgeInsets.only(right: 12),
           child: GestureDetector(
@@ -138,13 +192,10 @@ class _DocumentsScreenState extends State<DocumentsScreen>
           color: Colors.white,
           child: Column(
             children: [
-              // Barre de recherche
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: _buildSearchBar(),
               ),
-
-              // TabBar
               TabBar(
                 controller: _tabController,
                 labelColor: KademiColors.bleuProfond,
@@ -181,7 +232,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
     );
   }
 
-  // ─── BARRE DE RECHERCHE ──────────────────────────────────
+  // ─── BARRE DE RECHERCHE ───────────────────────────────────
   Widget _buildSearchBar() {
     return Container(
       height: 44,
@@ -191,8 +242,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
       ),
       child: TextField(
         controller: _searchCtrl,
-        onChanged: (v) =>
-            context.read<DocumentProvider>().rechercherDocuments(v),
+        onChanged: (v) => context.read<DocumentProvider>().rechercherDocuments(v),
         style: const TextStyle(
           fontFamily: 'Poppins',
           fontSize: 13,
@@ -214,9 +264,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
               ? GestureDetector(
                   onTap: () {
                     _searchCtrl.clear();
-                    context
-                        .read<DocumentProvider>()
-                        .rechercherDocuments('');
+                    context.read<DocumentProvider>().rechercherDocuments('');
                   },
                   child: const Icon(
                     Icons.close_rounded,
@@ -233,6 +281,50 @@ class _DocumentsScreenState extends State<DocumentsScreen>
   }
 }
 
+// ─── FAB custom extrait en widget ────────────────────────────
+class _FabAjouter extends StatelessWidget {
+  final VoidCallback onTap;
+  const _FabAjouter({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: BoxDecoration(
+          color: KademiColors.bleuProfond,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: KademiColors.bleuProfond.withOpacity(0.35),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.upload_file_rounded, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text(
+              'Ajouter',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ════════════════════════════════════════════════════════════
 // ONGLET TOUS LES DOCUMENTS
 // ════════════════════════════════════════════════════════════
@@ -241,12 +333,8 @@ class _OngletTous extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer2<DocumentProvider, AuthProvider>(
       builder: (context, docProvider, authProvider, _) {
-        // Chargement
-        if (docProvider.chargement) {
-          return const _DocumentsSkeleton();
-        }
+        if (docProvider.chargement) return const _DocumentsSkeleton();
 
-        // Erreur
         if (docProvider.erreur != null) {
           return DocumentErreur(
             message: docProvider.erreur!,
@@ -267,7 +355,6 @@ class _OngletTous extends StatelessWidget {
           },
           child: CustomScrollView(
             slivers: [
-              // Filtres chips
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 14, 0, 10),
@@ -277,8 +364,6 @@ class _OngletTous extends StatelessWidget {
                   ),
                 ),
               ),
-
-              // Compteur
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -292,17 +377,15 @@ class _OngletTous extends StatelessWidget {
                   ),
                 ),
               ),
-
-              // Liste ou vide
               if (docs.isEmpty)
                 SliverFillRemaining(
                   child: docProvider.recherche.isNotEmpty
-                      ? DocumentRechercheVide(
-                          recherche: docProvider.recherche)
+                      ? DocumentRechercheVide(recherche: docProvider.recherche)
                       : const DocumentVide(),
                 )
               else
                 SliverPadding(
+                  // ← padding bottom 100 pour laisser la place au FAB
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
@@ -323,7 +406,7 @@ class _OngletTous extends StatelessWidget {
 }
 
 // ════════════════════════════════════════════════════════════
-// ONGLET HORS LIGNE (documents locaux)
+// ONGLET HORS LIGNE
 // ════════════════════════════════════════════════════════════
 class _OngletLocaux extends StatelessWidget {
   @override

@@ -1,5 +1,6 @@
 // lib/data/providers/document_provider.dart
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';                              // ← Uint8List explicite
+import 'package:flutter/foundation.dart';              // ← kIsWeb + ChangeNotifier
 import '../modeles/document_model.dart';
 import '../modeles/user_model.dart';
 import '../services/document_service.dart';
@@ -11,39 +12,50 @@ class DocumentProvider extends ChangeNotifier {
   bool _chargement = false;
   String? _erreur;
   String _recherche = '';
-  TypeFichier? _filtreType; // null = tous
+  TypeFichier? _filtreType;
 
-  // Progression de téléchargement par document id
-  final Map<String, double> _progressions = {};
+  // États upload — lus en temps réel par UploadDocumentSheet
+  bool _enTraindUploader = false;
+  double _progressionUpload = 0.0;
 
-  // ── Getters ─────────────────────────────────────────────
+  // Progression téléchargement par doc id
+  final Map<String, double> _progressionsTelechargement = {};
+
+  // ── Getters globaux ───────────────────────────────────────
   bool get chargement => _chargement;
   String? get erreur => _erreur;
   String get recherche => _recherche;
   TypeFichier? get filtreType => _filtreType;
+  List<DocumentModel> get tousLesDocuments => _documents;
 
-  // Documents filtrés selon recherche + type
+  // ── Getters upload ────────────────────────────────────────
+  bool get enTraindUploader => _enTraindUploader;
+  double get progressionUpload => _progressionUpload;
+
+  // ── Documents filtrés ─────────────────────────────────────
   List<DocumentModel> get documentsFiltres {
     return _documents.where((doc) {
       final matchRecherche = _recherche.isEmpty ||
           doc.titre.toLowerCase().contains(_recherche.toLowerCase()) ||
           doc.auteurNom.toLowerCase().contains(_recherche.toLowerCase());
-
-      final matchType =
-          _filtreType == null || doc.typeFichier == _filtreType;
-
+      final matchType = _filtreType == null || doc.typeFichier == _filtreType;
       return matchRecherche && matchType;
     }).toList();
   }
 
-  // Documents téléchargés localement
-  List<DocumentModel> get documentsLocaux =>
-      _documents.where((d) => d.estTelecherge).toList();
+  // Documents en cache local (Mobile uniquement)
+  List<DocumentModel> get documentsLocaux => _documents
+      .where((d) => d.cheminLocal != null && d.cheminLocal != 'web_download')
+      .toList();
 
-  double? progressionPour(String id) => _progressions[id];
-  bool estEnTelechargeement(String id) => _progressions.containsKey(id);
+  double? progressionPour(String id) => _progressionsTelechargement[id];
+  bool estEnTelechargement(String id) =>
+      _progressionsTelechargement.containsKey(id);
 
-  // ── CHARGER ─────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════
+  // 1. CHARGER & RAFRAÎCHIR
+  // ═══════════════════════════════════════════════════════════
+
   Future<void> charger(UserModel utilisateur) async {
     _chargement = true;
     _erreur = null;
@@ -57,10 +69,12 @@ class DocumentProvider extends ChangeNotifier {
 
       _documents = await _service.chargerDocuments(targetPath);
 
-      // Vérifier quels documents sont déjà téléchargés localement
-      for (final doc in _documents) {
-        final chemin = await _service.cheminLocal(doc);
-        if (chemin != null) doc.cheminLocal = chemin;
+      // Vérification cache local Mobile uniquement
+      if (!kIsWeb) {
+        for (final doc in _documents) {
+          final chemin = await _service.cheminLocal(doc);
+          if (chemin != null) doc.cheminLocal = chemin;
+        }
       }
     } catch (e) {
       _erreur = 'Impossible de charger les documents';
@@ -70,54 +84,152 @@ class DocumentProvider extends ChangeNotifier {
     }
   }
 
-  // ── TÉLÉCHARGER ──────────────────────────────────────────
-  Future<void> telecharger(DocumentModel doc) async {
-    if (estEnTelechargeement(doc.id)) return;
-    if (doc.estTelecherge) return;
+  Future<void> rafraichir(UserModel utilisateur) async {
+    await charger(utilisateur);
+  }
 
-    _progressions[doc.id] = 0.0;
+  // ═══════════════════════════════════════════════════════════
+  // 2. UPLOAD / PARTAGE
+  // ═══════════════════════════════════════════════════════════
+
+  Future<bool> partagerDocument({
+    required Uint8List bytes,
+    required String nomFichier,
+    required String titre,
+    required String publicCible,
+    required UserModel utilisateur,
+  }) async {
+    _enTraindUploader = true;
+    _progressionUpload = 0.2;
+    _erreur = null;
+    notifyListeners();
+
+    try {
+      // Résolution du targetPath selon la cible choisie
+      final String targetPath;
+      if (publicCible == 'ma_promo') {
+        targetPath =
+            '${utilisateur.niveau}_${utilisateur.domaine}_${utilisateur.university}'
+                .toUpperCase()
+                .replaceAll(' ', '_');
+      } else {
+        targetPath = publicCible.toUpperCase(); // 'CAMPUS' ou 'FILIERE'
+      }
+
+      _progressionUpload = 0.5;
+      notifyListeners();
+
+      await _service.uploaderEtEnregistrerDocument(
+        bytes: bytes,
+        nomFichier: nomFichier,
+        titre: titre,
+        targetPath: targetPath,
+        userId: utilisateur.id,
+        userName: utilisateur.name,
+        tailleOctets: bytes.length,
+      );
+
+      _progressionUpload = 1.0;
+      notifyListeners();
+
+      // Recharger la liste pour afficher le nouveau document
+      await charger(utilisateur);
+
+      _resetEtatsUpload();
+      return true;
+    } catch (e) {
+      _erreur = 'Erreur lors du partage du document';
+      _enTraindUploader = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  void _resetEtatsUpload() {
+    _enTraindUploader = false;
+    _progressionUpload = 0.0;
+    // Note : pas de notifyListeners() ici — appelé juste après charger()
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // 3. TÉLÉCHARGEMENT ET CACHE LOCAL
+  // ═══════════════════════════════════════════════════════════
+
+  Future<void> telecharger(DocumentModel doc) async {
+    if (estEnTelechargement(doc.id)) return;
+    if (!kIsWeb && doc.cheminLocal != null) return; // Déjà en cache
+
+    _progressionsTelechargement[doc.id] = 0.0;
     notifyListeners();
 
     try {
       final chemin = await _service.telecharger(
         doc,
         onProgress: (p) {
-          _progressions[doc.id] = p;
+          _progressionsTelechargement[doc.id] = p;
           notifyListeners();
         },
       );
-
-      // Mettre à jour le chemin local dans le modèle
-      doc.cheminLocal = chemin;
-    } catch (e) {
-      // Erreur → retirer la progression
+      if (!kIsWeb) doc.cheminLocal = chemin;
+    } catch (_) {
+      _erreur = 'Erreur lors du téléchargement';
     } finally {
-      _progressions.remove(doc.id);
+      _progressionsTelechargement.remove(doc.id);
       notifyListeners();
     }
   }
 
-  // ── SUPPRIMER LOCAL ──────────────────────────────────────
   Future<void> supprimerLocal(DocumentModel doc) async {
+    if (kIsWeb) return;
     await _service.supprimerLocal(doc);
     doc.cheminLocal = null;
     notifyListeners();
   }
 
-  // ── RECHERCHE ────────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════
+  // 4. MODIFICATION ET SUPPRESSION
+  // ═══════════════════════════════════════════════════════════
+
+  Future<bool> modifierTitre(DocumentModel doc, String nouveauTitre) async {
+    try {
+      await _service.modifierTitreDocument(doc.id, nouveauTitre);
+      final index = _documents.indexWhere((d) => d.id == doc.id);
+      if (index != -1) {
+        _documents[index] = _documents[index].copyWith(titre: nouveauTitre.trim());
+        notifyListeners();
+      }
+      return true;
+    } catch (_) {
+      _erreur = 'Impossible de modifier le titre';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> supprimerDocumentDefinitif(DocumentModel doc) async {
+    try {
+      await _service.supprimerDocumentComplet(doc);
+      _documents.removeWhere((d) => d.id == doc.id);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _erreur = 'Erreur lors de la suppression du document';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // 5. RECHERCHE ET FILTRES
+  // ═══════════════════════════════════════════════════════════
+
   void rechercherDocuments(String query) {
     _recherche = query;
     notifyListeners();
   }
 
-  // ── FILTRE TYPE ──────────────────────────────────────────
   void filtrerParType(TypeFichier? type) {
     _filtreType = type;
     notifyListeners();
-  }
-
-  // ── RAFRAÎCHIR ───────────────────────────────────────────
-  Future<void> rafraichir(UserModel utilisateur) async {
-    await charger(utilisateur);
   }
 }

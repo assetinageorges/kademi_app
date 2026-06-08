@@ -14,7 +14,7 @@ class DocumentModel {
   final int telechargements;
   final DateTime createdAt;
 
-  // Chemin local si le fichier a été téléchargé sur l'appareil
+  // Chemin local si le fichier a été téléchargé sur l'appareil (laissé modifiable pour le cache)
   String? cheminLocal;
 
   DocumentModel({
@@ -31,9 +31,38 @@ class DocumentModel {
     this.cheminLocal,
   });
 
+  // 🚀 AJOUT DE COPYWITH : Idéal pour mettre à jour le titre (final) depuis le Provider
+  DocumentModel copyWith({
+    String? id,
+    String? auteurId,
+    String? auteurNom,
+    String? titre,
+    String? fichierUrl,
+    TypeFichier? typeFichier,
+    int? tailleOctets,
+    String? targetPath,
+    int? telechargements,
+    DateTime? createdAt,
+    String? cheminLocal,
+  }) {
+    return DocumentModel(
+      id: id ?? this.id,
+      auteurId: auteurId ?? this.auteurId,
+      auteurNom: auteurNom ?? this.auteurNom,
+      titre: titre ?? this.titre,
+      fichierUrl: fichierUrl ?? this.fichierUrl,
+      typeFichier: typeFichier ?? this.typeFichier,
+      tailleOctets: tailleOctets ?? this.tailleOctets,
+      targetPath: targetPath ?? this.targetPath,
+      telechargements: telechargements ?? this.telechargements,
+      createdAt: createdAt ?? this.createdAt,
+      cheminLocal: cheminLocal ?? this.cheminLocal,
+    );
+  }
+
   factory DocumentModel.depuisMap(Map<String, dynamic> map) {
     return DocumentModel(
-      id: map['id'] ?? '',
+      id: map['id']?.toString() ?? '',
       auteurId: map['auteur_id'] ?? '',
       auteurNom: map['auteur_nom'] ?? '',
       titre: map['titre'] ?? '',
@@ -42,7 +71,9 @@ class DocumentModel {
       tailleOctets: map['taille_octets'],
       targetPath: map['target_path'],
       telechargements: map['telechargements'] ?? 0,
-      createdAt: DateTime.parse(map['created_at']),
+      createdAt: map['created_at'] != null 
+          ? DateTime.parse(map['created_at']) 
+          : DateTime.now(),
     );
   }
 
@@ -56,6 +87,7 @@ class DocumentModel {
       'taille_octets': tailleOctets,
       'target_path': targetPath,
       'telechargements': telechargements,
+      'created_at': createdAt.toIso8601String(),
     };
   }
 
@@ -85,5 +117,5 @@ class DocumentModel {
     return '${(tailleOctets! / 1024).toStringAsFixed(0)} Ko';
   }
 
-  bool get estTelecherge => cheminLocal != null;
+  bool get estTelecharge => cheminLocal != null;
 }

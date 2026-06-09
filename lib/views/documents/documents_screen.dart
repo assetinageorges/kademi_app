@@ -11,6 +11,7 @@ import 'widgets/document_card.dart';
 import 'widgets/document_filtre.dart';
 import 'widgets/document_vide.dart';
 import 'widgets/upload_document_sheet.dart';
+import 'widgets/document_epingle.dart';
 
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
@@ -79,10 +80,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
               ],
               body: TabBarView(
                 controller: _tabController,
-                children: [
-                  _OngletTous(),
-                  _OngletLocaux(),
-                ],
+                children: [_OngletTous(), _OngletLocaux()],
               ),
             ),
 
@@ -91,9 +89,7 @@ class _DocumentsScreenState extends State<DocumentsScreen>
               Positioned(
                 right: 16,
                 bottom: 24,
-                child: SafeArea(
-                  child: _FabAjouter(onTap: _ouvrirUpload),
-                ),
+                child: SafeArea(child: _FabAjouter(onTap: _ouvrirUpload)),
               ),
           ],
         ),
@@ -242,7 +238,8 @@ class _DocumentsScreenState extends State<DocumentsScreen>
       ),
       child: TextField(
         controller: _searchCtrl,
-        onChanged: (v) => context.read<DocumentProvider>().rechercherDocuments(v),
+        onChanged: (v) =>
+            context.read<DocumentProvider>().rechercherDocuments(v),
         style: const TextStyle(
           fontFamily: 'Poppins',
           fontSize: 13,
@@ -346,6 +343,15 @@ class _OngletTous extends StatelessWidget {
         }
 
         final docs = docProvider.documentsFiltres;
+        final epingles = docProvider.documentsEpingles;
+
+        final role = authProvider.currentUser?.role;
+        final peutEpingler =
+            role == RoleUtilisateur.delegue ||
+            role == RoleUtilisateur.association;
+
+        debugPrint('👤 Rôle actuel : $role');
+        debugPrint('📌 peutEpingler : $peutEpingler');
 
         return RefreshIndicator(
           color: KademiColors.bleuProfond,
@@ -355,6 +361,13 @@ class _OngletTous extends StatelessWidget {
           },
           child: CustomScrollView(
             slivers: [
+              // ── Documents épinglés ───────────────────
+              if (epingles.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: SectionDocumentsEpingles(documents: epingles),
+                ),
+
+              // ── Filtres chips ──────────────────────────
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 14, 0, 10),
@@ -364,6 +377,8 @@ class _OngletTous extends StatelessWidget {
                   ),
                 ),
               ),
+
+              // ── Compteur ──────────────────────────────
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -377,6 +392,8 @@ class _OngletTous extends StatelessWidget {
                   ),
                 ),
               ),
+
+              // ── Liste ou vide ──────────────────────────
               if (docs.isEmpty)
                 SliverFillRemaining(
                   child: docProvider.recherche.isNotEmpty
@@ -391,7 +408,10 @@ class _OngletTous extends StatelessWidget {
                     delegate: SliverChildBuilderDelegate(
                       (context, i) => Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: DocumentCard(doc: docs[i]),
+                        child: DocumentCard(
+                          doc: docs[i],
+                          peutEpingler: peutEpingler,
+                        ),
                       ),
                       childCount: docs.length,
                     ),

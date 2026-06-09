@@ -11,7 +11,9 @@ class DocumentModel {
   final TypeFichier typeFichier;
   final int? tailleOctets;
   final String? targetPath;
+  final bool epingle;
   final int telechargements;
+  final int commentairesCount;
   final DateTime createdAt;
 
   // Chemin local si le fichier a été téléchargé sur l'appareil (laissé modifiable pour le cache)
@@ -27,8 +29,10 @@ class DocumentModel {
     this.tailleOctets,
     this.targetPath,
     this.telechargements = 0,
+    this.commentairesCount = 0,
     required this.createdAt,
     this.cheminLocal,
+    this.epingle = false,
   });
 
   // 🚀 AJOUT DE COPYWITH : Idéal pour mettre à jour le titre (final) depuis le Provider
@@ -42,8 +46,10 @@ class DocumentModel {
     int? tailleOctets,
     String? targetPath,
     int? telechargements,
+    int? commentairesCount,
     DateTime? createdAt,
     String? cheminLocal,
+    bool? epingle,
   }) {
     return DocumentModel(
       id: id ?? this.id,
@@ -55,8 +61,10 @@ class DocumentModel {
       tailleOctets: tailleOctets ?? this.tailleOctets,
       targetPath: targetPath ?? this.targetPath,
       telechargements: telechargements ?? this.telechargements,
+      commentairesCount: commentairesCount ?? this.commentairesCount,
       createdAt: createdAt ?? this.createdAt,
       cheminLocal: cheminLocal ?? this.cheminLocal,
+      epingle: epingle ?? this.epingle,
     );
   }
 
@@ -70,7 +78,9 @@ class DocumentModel {
       typeFichier: _parseType(map['type_fichier'] ?? ''),
       tailleOctets: map['taille_octets'],
       targetPath: map['target_path'],
+      epingle: map['epingle'] ?? false,
       telechargements: map['telechargements'] ?? 0,
+      commentairesCount: map['commentaires_count'] ?? 0,
       createdAt: map['created_at'] != null 
           ? DateTime.parse(map['created_at']) 
           : DateTime.now(),
@@ -86,7 +96,9 @@ class DocumentModel {
       'type_fichier': typeFichier.name,
       'taille_octets': tailleOctets,
       'target_path': targetPath,
+      'epingle': epingle,
       'telechargements': telechargements,
+      'commentaires_count': commentairesCount,
       'created_at': createdAt.toIso8601String(),
     };
   }

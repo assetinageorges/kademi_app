@@ -1,6 +1,7 @@
 // lib/data/providers/document_provider.dart
-import 'dart:typed_data';                              // ← Uint8List explicite
-import 'package:flutter/foundation.dart';              // ← kIsWeb + ChangeNotifier
+import 'dart:typed_data'; // ← Uint8List explicite
+import 'package:flutter/foundation.dart'; // ← kIsWeb + ChangeNotifier
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/document_model.dart';
 import '../modeles/user_model.dart';
 import '../services/document_service.dart';
@@ -35,7 +36,8 @@ class DocumentProvider extends ChangeNotifier {
   // ── Documents filtrés ─────────────────────────────────────
   List<DocumentModel> get documentsFiltres {
     return _documents.where((doc) {
-      final matchRecherche = _recherche.isEmpty ||
+      final matchRecherche =
+          _recherche.isEmpty ||
           doc.titre.toLowerCase().contains(_recherche.toLowerCase()) ||
           doc.auteurNom.toLowerCase().contains(_recherche.toLowerCase());
       final matchType = _filtreType == null || doc.typeFichier == _filtreType;
@@ -52,6 +54,9 @@ class DocumentProvider extends ChangeNotifier {
   bool estEnTelechargement(String id) =>
       _progressionsTelechargement.containsKey(id);
 
+  // Getter — documents épinglés (triés en premier)
+  List<DocumentModel> get documentsEpingles =>
+      _documents.where((d) => d.epingle).toList();
   // ═══════════════════════════════════════════════════════════
   // 1. CHARGER & RAFRAÎCHIR
   // ═══════════════════════════════════════════════════════════
@@ -195,7 +200,9 @@ class DocumentProvider extends ChangeNotifier {
       await _service.modifierTitreDocument(doc.id, nouveauTitre);
       final index = _documents.indexWhere((d) => d.id == doc.id);
       if (index != -1) {
-        _documents[index] = _documents[index].copyWith(titre: nouveauTitre.trim());
+        _documents[index] = _documents[index].copyWith(
+          titre: nouveauTitre.trim(),
+        );
         notifyListeners();
       }
       return true;
@@ -219,10 +226,28 @@ class DocumentProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> basculerEpingle(DocumentModel doc) async {
+    try {
+      final supabase = Supabase.instance.client;
+      await supabase.rpc('basculer_epingle', params: {'document_id': doc.id});
+
+      // Mise à jour locale immédiate sans recharger
+      final index = _documents.indexWhere((d) => d.id == doc.id);
+      if (index != -1) {
+        _documents[index] = _documents[index].copyWith(epingle: !doc.epingle);
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      _erreur = 'Impossible de modifier l\'épinglage';
+      notifyListeners();
+      return false;
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════
   // 5. RECHERCHE ET FILTRES
-  // ═══════════════════════════════════════════════════════════
-
+  // ══════════════════════════════════════════
   void rechercherDocuments(String query) {
     _recherche = query;
     notifyListeners();

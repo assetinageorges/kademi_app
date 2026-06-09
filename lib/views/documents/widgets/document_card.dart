@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/modeles/document_model.dart';
 import 'package:kademi_app/data/providers/document_provider.dart';
+import 'package:kademi_app/views/documents/document_viewer_screen.dart';
+import 'package:kademi_app/views/documents/widgets/document_commentaires.dart';
 import 'package:open_file/open_file.dart';
 import 'package:provider/provider.dart';
 
 class DocumentCard extends StatelessWidget {
   final DocumentModel doc;
+  final bool
+  peutEpingler; // Permet de désactiver l'épinglage dans certains contextes (ex: épinglés)
 
-  const DocumentCard({super.key, required this.doc});
+  const DocumentCard({super.key, required this.doc, this.peutEpingler = false});
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +27,9 @@ class DocumentCard extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: doc.estTelecharge
+              color: doc.epingle
+                  ? KademiColors.orDelegue.withOpacity(0.4)
+                  : doc.estTelecharge
                   ? KademiColors.bleuProfond.withOpacity(0.2)
                   : KademiColors.separateur,
               width: doc.estTelecharge ? 1.2 : 0.8,
@@ -38,89 +44,96 @@ class DocumentCard extends StatelessWidget {
           ),
           child: Column(
             children: [
+              // ── Bandeau épinglé ────────────────────
+              if (doc.epingle) const _BandeauEpingle(),
+
               // ── Corps principal ──────────────────────
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    // Icône type fichier
-                    _IconeType(type: doc.typeFichier),
+                    // Icône cliquable → ouvre le viewer
+                    GestureDetector(
+                      onTap: () => _ouvrirViewer(context),
+                      child: _IconeType(type: doc.typeFichier),
+                    ),
                     const SizedBox(width: 12),
 
-                    // Titre + auteur + taille
+                    // Titre + auteur + taille — cliquable aussi
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            doc.titre,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: KademiColors.textePrincipal,
+                      child: GestureDetector(
+                        onTap: () => _ouvrirViewer(context),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              doc.titre,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: KademiColors.textePrincipal,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.person_outline_rounded,
-                                size: 12,
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.person_outline_rounded,
+                                  size: 12,
+                                  color: KademiColors.texteSecondaire,
+                                ),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    doc.auteurNom,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 11,
+                                      color: KademiColors.texteSecondaire,
+                                    ),
+                                  ),
+                                ),
+                                if (doc.tailleListable.isNotEmpty) ...[
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    doc.tailleListable,
+                                    style: const TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 10,
+                                      color: KademiColors.texteSecondaire,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _formatDate(doc.createdAt),
+                              style: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 10,
                                 color: KademiColors.texteSecondaire,
                               ),
-                              const SizedBox(width: 3),
-                              Expanded(
-                                child: Text(
-                                  doc.auteurNom,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 11,
-                                    color: KademiColors.texteSecondaire,
-                                  ),
-                                ),
-                              ),
-                              if (doc.tailleListable.isNotEmpty) ...[
-                                const SizedBox(width: 8),
-                                Text(
-                                  doc.tailleListable,
-                                  style: const TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 10,
-                                    color: KademiColors.texteSecondaire,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _formatDate(doc.createdAt),
-                            style: const TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 10,
-                              color: KademiColors.texteSecondaire,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
                     const SizedBox(width: 10),
 
-                    // Bouton action
+                    // Bouton téléchargement / local
                     _BoutonAction(
                       doc: doc,
                       enCours: enCours,
-                      onTelecharger: () =>
-                          provider.telecharger(doc),
+                      onTelecharger: () => provider.telecharger(doc),
                       onOuvrir: () => _ouvrir(doc.cheminLocal!),
-                      onSupprimer: () =>
-                          provider.supprimerLocal(doc),
+                      onSupprimer: () => provider.supprimerLocal(doc),
                     ),
                   ],
                 ),
@@ -129,6 +142,15 @@ class DocumentCard extends StatelessWidget {
               // ── Barre de progression ─────────────────
               if (enCours && progression != null)
                 _BarreProgression(progression: progression),
+
+              // ── Barre actions secondaires ────────────
+              _BarreActions(
+                doc: doc,
+                peutEpingler: peutEpingler,
+                onLire: () => _ouvrirViewer(context),
+                onCommenter: () => _ouvrirCommentaires(context),
+                onEpingler: () => provider.basculerEpingle(doc),
+              ),
             ],
           ),
         );
@@ -136,43 +158,204 @@ class DocumentCard extends StatelessWidget {
     );
   }
 
-  void _ouvrir(String chemin) {
-    OpenFile.open(chemin);
+  void _ouvrirViewer(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DocumentViewerScreen(doc: doc)),
+    );
   }
 
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
+  void _ouvrirCommentaires(BuildContext context) {
+    DocumentCommentairesSheet.afficher(context, doc);
+  }
+
+  void _ouvrir(String chemin) => OpenFile.open(chemin);
+
+  String _formatDate(DateTime date) => '${date.day}/${date.month}/${date.year}';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BARRE D'ACTIONS SECONDAIRES
+// ═══════════════════════════════════════════════════════════════
+class _BarreActions extends StatelessWidget {
+  final DocumentModel doc;
+  final VoidCallback onLire;
+  final VoidCallback onCommenter;
+  final bool peutEpingler;
+  final VoidCallback onEpingler;
+  const _BarreActions({
+    required this.doc,
+    required this.onLire,
+    required this.onCommenter,
+    required this.peutEpingler,
+    required this.onEpingler,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: KademiColors.separateur, width: 0.8),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _BoutonSecondaire(
+              icone: Icons.menu_book_rounded,
+              label: 'Lire',
+              couleur: KademiColors.bleuProfond,
+              onTap: onLire,
+              bordureDroite: true,
+            ),
+          ),
+          Expanded(
+            child: _BoutonSecondaire(
+              icone: Icons.chat_bubble_outline_rounded,
+              label: doc.commentairesCount > 0
+                  ? 'Commenter (${doc.commentairesCount})'
+                  : 'Commenter',
+              couleur: KademiColors.bleuMoyen,
+              onTap: onCommenter,
+              bordureDroite: false,
+            ),
+          ),
+          // Épingler — délégué seulement
+          if (peutEpingler)
+            Expanded(
+              child: _BoutonSecondaire(
+                icone: doc.epingle
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                label: doc.epingle ? 'Désépingler' : 'Épingler',
+                couleur: doc.epingle
+                    ? KademiColors.orDelegue
+                    : KademiColors.texteSecondaire,
+                onTap: onEpingler,
+                bordureDroite: false,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
-// ─── Icône selon le type de fichier ──────────────────────────
+// ── Bandeau doré en haut de la card si épinglé ───────────────
+class _BandeauEpingle extends StatelessWidget {
+  const _BandeauEpingle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+        color: KademiColors.orDelegue.withOpacity(0.1),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      child: Row(
+        children: const [
+          Icon(Icons.push_pin_rounded, size: 12, color: KademiColors.orDelegue),
+          SizedBox(width: 5),
+          Text(
+            'Épinglé par le délégué',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: KademiColors.orDelegue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BoutonSecondaire extends StatelessWidget {
+  final IconData icone;
+  final String label;
+  final Color couleur;
+  final VoidCallback onTap;
+  final bool bordureDroite;
+
+  const _BoutonSecondaire({
+    required this.icone,
+    required this.label,
+    required this.couleur,
+    required this.onTap,
+    required this.bordureDroite,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          border: bordureDroite
+              ? const Border(
+                  right: BorderSide(color: KademiColors.separateur, width: 0.8),
+                )
+              : null,
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icone, size: 15, color: couleur),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: couleur,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WIDGETS INCHANGÉS
+// ═══════════════════════════════════════════════════════════════
+
 class _IconeType extends StatelessWidget {
   final TypeFichier type;
-
   const _IconeType({required this.type});
 
   @override
   Widget build(BuildContext context) {
     final config = _configType(type);
-
     return Container(
       width: 46,
       height: 46,
       decoration: BoxDecoration(
-        color: config['couleur'].withOpacity(0.1),
+        color: (config['couleur'] as Color).withOpacity(0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(config['icone'], color: config['couleur'], size: 20),
+          Icon(
+            config['icone'] as IconData,
+            color: config['couleur'] as Color,
+            size: 20,
+          ),
           Text(
-            config['label'],
+            config['label'] as String,
             style: TextStyle(
               fontFamily: 'Poppins',
               fontSize: 8,
               fontWeight: FontWeight.w700,
-              color: config['couleur'],
+              color: config['couleur'] as Color,
             ),
           ),
         ],
@@ -210,7 +393,6 @@ class _IconeType extends StatelessWidget {
   }
 }
 
-// ─── Bouton d'action : télécharger / ouvrir / supprimer ──────
 class _BoutonAction extends StatelessWidget {
   final DocumentModel doc;
   final bool enCours;
@@ -228,7 +410,6 @@ class _BoutonAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // En cours de téléchargement
     if (enCours) {
       return const SizedBox(
         width: 36,
@@ -240,19 +421,16 @@ class _BoutonAction extends StatelessWidget {
       );
     }
 
-    // Déjà téléchargé → ouvrir ou supprimer
     if (doc.estTelecharge) {
       return Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Ouvrir
           _IconBtn(
             icon: Icons.open_in_new_rounded,
             couleur: KademiColors.bleuProfond,
             onTap: onOuvrir,
           ),
           const SizedBox(width: 4),
-          // Supprimer local
           _IconBtn(
             icon: Icons.delete_outline_rounded,
             couleur: KademiColors.erreur,
@@ -262,7 +440,6 @@ class _BoutonAction extends StatelessWidget {
       );
     }
 
-    // Pas téléchargé → bouton télécharger
     return GestureDetector(
       onTap: onTelecharger,
       child: Container(
@@ -271,9 +448,7 @@ class _BoutonAction extends StatelessWidget {
         decoration: BoxDecoration(
           color: KademiColors.bleuProfond.withOpacity(0.08),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: KademiColors.bleuProfond.withOpacity(0.2),
-          ),
+          border: Border.all(color: KademiColors.bleuProfond.withOpacity(0.2)),
         ),
         child: const Icon(
           Icons.download_rounded,
@@ -288,9 +463,7 @@ class _BoutonAction extends StatelessWidget {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Supprimer le fichier ?',
           style: TextStyle(
@@ -359,16 +532,14 @@ class _IconBtn extends StatelessWidget {
   }
 }
 
-// ─── Barre de progression inline ─────────────────────────────
 class _BarreProgression extends StatelessWidget {
   final double progression;
-
   const _BarreProgression({required this.progression});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -28,11 +28,7 @@ class ConversationTile extends StatelessWidget {
         child: Row(
           children: [
             // ── Avatar ───────────────────────────────────
-            _Avatar(
-              conv: conv,
-              initiales: initiales,
-              monId: monId,
-            ),
+            _Avatar(conv: conv, initiales: initiales, monId: monId),
             const SizedBox(width: 12),
 
             // ── Contenu ──────────────────────────────────
@@ -113,6 +109,20 @@ class ConversationTile extends StatelessWidget {
                             ),
                           ),
                         ),
+                      if (conv.dernierExpediteurId == monId)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Icon(
+                            conv.dernierMessageLu
+                                ? Icons
+                                      .done_all_rounded // double coche bleue
+                                : Icons.done_rounded, // simple coche grise
+                            size: 14,
+                            color: conv.dernierMessageLu
+                                ? Colors.lightBlueAccent
+                                : KademiColors.texteSecondaire,
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -153,23 +163,24 @@ class _Avatar extends StatelessWidget {
     final couleur = conv.estClasse
         ? const Color(0xFFD97706)
         : conv.estGroupe
-            ? const Color(0xFF7C3AED)
-            : KademiColors.bleuProfond;
+        ? const Color(0xFF7C3AED)
+        : KademiColors.bleuProfond;
 
-    final photo = conv.photoUrl ??
+    final photo =
+        conv.photoUrl ??
         (conv.estDirect
             ? conv.membres
-                .firstWhere(
-                  (m) => m.userId != monId,
-                  orElse: () => conv.membres.isNotEmpty
-                      ? conv.membres.first
-                      : MembreModel(
-                          conversationId: conv.id,
-                          userId: '',
-                          userNom: '',
-                        ),
-                )
-                .userPhoto
+                  .firstWhere(
+                    (m) => m.userId != monId,
+                    orElse: () => conv.membres.isNotEmpty
+                        ? conv.membres.first
+                        : MembreModel(
+                            conversationId: conv.id,
+                            userId: '',
+                            userNom: '',
+                          ),
+                  )
+                  .userPhoto
             : null);
 
     return Stack(
@@ -177,8 +188,7 @@ class _Avatar extends StatelessWidget {
         CircleAvatar(
           radius: 26,
           backgroundColor: couleur,
-          backgroundImage:
-              photo != null ? NetworkImage(photo) : null,
+          backgroundImage: photo != null ? NetworkImage(photo) : null,
           child: photo == null
               ? Text(
                   initiales,
@@ -207,8 +217,8 @@ class _Avatar extends StatelessWidget {
               conv.estClasse
                   ? Icons.school_rounded
                   : conv.estGroupe
-                      ? Icons.group_rounded
-                      : Icons.person_rounded,
+                  ? Icons.group_rounded
+                  : Icons.person_rounded,
               size: 8,
               color: Colors.white,
             ),

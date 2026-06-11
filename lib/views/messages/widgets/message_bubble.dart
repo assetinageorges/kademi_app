@@ -199,11 +199,11 @@ class _Bulle extends StatelessWidget {
               if (estMoi) ...[
                 const SizedBox(width: 4),
                 Icon(
-                  message.luPar.length > 1
+                  message.estLu
                       ? Icons.done_all_rounded
                       : Icons.done_rounded,
                   size: 13,
-                  color: message.luPar.length > 1
+                  color: message.estLu
                       ? Colors.lightBlueAccent
                       : Colors.white.withOpacity(0.7),
                 ),

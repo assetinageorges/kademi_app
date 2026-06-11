@@ -229,33 +229,33 @@ class MessageService {
   Future<List<MessageModel>> chargerMessages(
     String convId, {
     int limite = 50,
-    String? avant, // created_at pour pagination
+    String? avant,
   }) async {
     try {
       var query = _supabase
           .from('messages')
-          .select()
+          .select('''
+          *,
+          lectures_count:message_lectures(count)
+        ''')
           .eq('conversation_id', convId);
-        // On applique les filtres additionnels (AVANT le tri/limite)  
-      if (avant != null) {
-        query = query.lt(
-          'created_at',
-          avant,
-        ); 
-      }
 
-      if (avant != null) {
-        query = query.lt('created_at', avant);
-      }
+      if (avant != null) query = query.lt('created_at', avant);
 
       final data = await query
-        .order('created_at', ascending: false)
-        .limit(limite);
-        
-      final messages = (data as List)
-          .map((e) => MessageModel.depuisMap(e as Map<String, dynamic>))
-          .toList();
-      // Remettre dans l'ordre chronologique
+          .order('created_at', ascending: false)
+          .limit(limite);
+
+      final messages = (data as List).map((e) {
+        final map = Map<String, dynamic>.from(e);
+        // Extraire le count du JOIN
+        final lecturesList = map['lectures_count'] as List?;
+        map['lectures_count'] = lecturesList != null && lecturesList.isNotEmpty
+            ? (lecturesList.first['count'] as int? ?? 0)
+            : 0;
+        return MessageModel.depuisMap(map);
+      }).toList();
+
       return messages.reversed.toList();
     } catch (e) {
       debugPrint('Erreur chargement messages : $e');
@@ -285,19 +285,10 @@ class MessageService {
             'type': type,
             'image_url': imageUrl,
             'reply_to': replyTo,
-            'lu_par': [expediteurId], // auto-lu par l'envoyeur
+            // ← lu_par supprimé — géré par message_lectures
           })
           .select()
           .single();
-
-      // Mettre à jour dernier_message + derniere_activite
-      await _supabase
-          .from('conversations')
-          .update({
-            'dernier_message': type == 'image' ? '📷 Image' : contenu,
-            'derniere_activite': DateTime.now().toIso8601String(),
-          })
-          .eq('id', convId);
 
       return MessageModel.depuisMap(data);
     } catch (e) {
@@ -306,14 +297,80 @@ class MessageService {
     }
   }
 
+  // ─── LECTURE ─────────────────────────────────────────────────
+  RealtimeChannel ecouterLectures(
+    String convId,
+    void Function(String messageId) onMessageLu,
+  ) {
+    return _supabase
+        .channel('lectures_$convId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'message_lectures',
+          // Pas de filtre direct sur conversation_id (pas dans message_lectures)
+          // On filtre côté callback
+          callback: (payload) {
+            final messageId = payload.newRecord['message_id'] as String?;
+            if (messageId != null) onMessageLu(messageId);
+          },
+        )
+        .subscribe();
+  }
+
+  /// Marque un message comme lu par userId (via RPC atomique)
   Future<void> marquerLu(String messageId, String userId) async {
     try {
       await _supabase.rpc(
         'marquer_message_lu',
-        params: {'message_id': messageId, 'user_id': userId},
+        params: {'p_message_id': messageId},
+        // auth.uid() est lu côté serveur — userId non nécessaire
       );
     } catch (e) {
-      debugPrint('Erreur marquage lu : $e');
+      debugPrint('Erreur marquerLu : $e');
+    }
+  }
+
+  /// Marque tous les messages non lus d'une conversation comme lus
+  Future<void> marquerTousLus(String convId, String userId) async {
+    try {
+      // ① Récupérer les IDs déjà lus par cet user
+      final dejaLus = await _supabase
+          .from('message_lectures')
+          .select('message_id')
+          .eq('utilisateur_id', userId);
+
+      final idsDejaLus = (dejaLus as List)
+          .map((e) => e['message_id'] as String)
+          .toList();
+
+      // ② Récupérer les messages non lus de cette conversation
+      var query = _supabase
+          .from('messages')
+          .select('id')
+          .eq('conversation_id', convId)
+          .neq('expediteur_id', userId);
+
+      // ③ Exclure les déjà lus si nécessaire
+      final nonLus = idsDejaLus.isEmpty
+          ? await query
+          : await query.not(
+              'id',
+              'in',
+              '(${idsDejaLus.map((id) => '"$id"').join(',')})',
+            );
+
+      if ((nonLus as List).isEmpty) return;
+
+      // ④ Marquer via RPC — 1 appel par message
+      for (final msg in nonLus) {
+        await _supabase.rpc(
+          'marquer_message_lu',
+          params: {'p_message_id': msg['id']},
+        );
+      }
+    } catch (e) {
+      debugPrint('Erreur marquerTousLus : $e');
     }
   }
 
@@ -393,5 +450,93 @@ class MessageService {
       debugPrint('Erreur recherche utilisateurs : $e');
       return [];
     }
+  }
+  // ─── PRÉSENCE ────────────────────────────────────────────────
+
+  /// Rejoint le canal de présence d'une conversation
+  /// Retourne le canal pour que l'appelant puisse s'en désabonner
+  RealtimeChannel rejoindrePresence({
+    required String convId,
+    required String userId,
+    required String userNom,
+    required void Function(List<Map<String, dynamic>> utilisateursEnLigne)
+    onPresenceChange,
+  }) {
+    final canal = _supabase.channel('presence:$convId');
+
+    // 🚀 CORRECTION : On utilise le vrai type List<SinglePresenceState> de Supabase
+    List<Map<String, dynamic>> _extraireUtilisateursUniques(
+      List<SinglePresenceState> etats,
+    ) {
+      final Map<String, Map<String, dynamic>> utilisateursUniques = {};
+
+      for (var etat in etats) {
+        // Chaque etat contient une liste de 'presences'
+        for (var p in etat.presences) {
+          final payload = Map<String, dynamic>.from(p.payload);
+          final idEtudiant = payload['user_id'] as String?;
+
+          if (idEtudiant != null) {
+            utilisateursUniques[idEtudiant] = payload;
+          }
+        }
+      }
+
+      return utilisateursUniques.values.toList();
+    }
+
+    canal
+        .onPresenceSync((_) {
+          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
+        })
+        .onPresenceJoin((_) {
+          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
+        })
+        .onPresenceLeave((_) {
+          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
+        })
+        .subscribe((status, _) async {
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            await canal.track({
+              'user_id': userId,
+              'user_nom': userNom,
+              'en_ligne': true,
+              'derniere_activite': DateTime.now().toIso8601String(),
+            });
+          }
+        });
+
+    return canal;
+  }
+
+  /// Met à jour le statut "en train d'écrire"
+  Future<void> envoyerTyping({
+    required RealtimeChannel canal,
+    required String userId,
+    required String userNom,
+    required bool frappe,
+  }) async {
+    await canal.sendBroadcastMessage(
+      event: 'typing',
+      payload: {'user_id': userId, 'user_nom': userNom, 'frappe': frappe},
+    );
+  }
+
+  /// Écoute les événements "typing" sur le canal
+  void ecouterTyping({
+    required RealtimeChannel canal,
+    required String monId,
+    required void Function(String userId, String nom, bool frappe) onTyping,
+  }) {
+    canal.onBroadcast(
+      event: 'typing',
+      callback: (payload) {
+        final userId = payload['user_id'] as String? ?? '';
+        if (userId == monId) return; // Ignorer mes propres événements
+        final nom = payload['user_nom'] as String? ?? '';
+        final frappe = payload['frappe'] as bool? ?? false;
+        onTyping(userId, nom, frappe);
+      },
+    );
   }
 }

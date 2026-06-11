@@ -1,6 +1,7 @@
 // lib/views/messages/conversation_screen.dart
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async'; // ← Timer
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/modeles/conversation_model.dart';
 import 'package:kademi_app/data/modeles/message_model.dart';
@@ -41,22 +42,56 @@ class _ConversationScreenState extends State<ConversationScreen> {
   bool _quelquUnEcrit = false;
   MessageModel? _replyMessage;
 
+  String _texteTyping() {
+    final noms = _utilisateursEnTrain.keys
+        .map(
+          (id) => _cache.values
+              .firstWhere(
+                (m) => m.expediteurId == id,
+                orElse: () => _messages.firstWhere(
+                  (m) => m.expediteurId == id,
+                  orElse: () => _messages.first,
+                ),
+              )
+              .expediteurNom
+              .split(' ')
+              .first,
+        )
+        .toList();
+
+    if (noms.isEmpty) return '';
+    if (noms.length == 1) return '${noms[0]} est en train d\'écrire...';
+    return '${noms.join(', ')} écrivent...';
+  }
+
   // Map id → message pour retrouver les messages cités
   final Map<String, MessageModel> _cache = {};
 
   RealtimeChannel? _canal;
+  RealtimeChannel? _canalPresence;
+  RealtimeChannel? _canalLectures;
+  final Map<String, bool> _utilisateursEnTrain = {}; // userId → frappe
+  final Set<String> _utilisateursEnLigne = {};
+  Timer? _typingTimer; // Pour arrêter le typing après 2s sans frappe
 
   @override
   void initState() {
     super.initState();
     _chargerMessages();
     _abonner();
+    _abonnerLectures();
+    _rejoindrePresence();
+    // Marquer tous les messages comme lus à l'ouverture
+    _service.marquerTousLus(widget.conversation.id, widget.monId);
   }
 
   @override
   void dispose() {
+    _canalPresence?.unsubscribe();
+    _canalLectures?.unsubscribe();
     _canal?.unsubscribe();
     _scrollCtrl.dispose();
+    _typingTimer?.cancel();
     super.dispose();
   }
 
@@ -82,7 +117,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
       (nouveau) {
         // Ignorer si c'est le mien (déjà ajouté optimistement)
         if (nouveau.expediteurId == widget.monId &&
-            _messages.any((m) => m.id == nouveau.id)) return;
+            _messages.any((m) => m.id == nouveau.id))
+          return;
         _cache[nouveau.id] = nouveau;
         setState(() => _messages.add(nouveau));
         _scrollerEnBas();
@@ -117,8 +153,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
       contenu: contenu,
       type: 'texte',
       replyTo: replyId,
-      luPar: [widget.monId],
       createdAt: DateTime.now(),
+      luParMoi: true,
+      lecturesCount: 0,
     );
     setState(() => _messages.add(optimiste));
     _scrollerEnBas();
@@ -181,20 +218,26 @@ class _ConversationScreenState extends State<ConversationScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-        title: const Text('Supprimer ce message ?',
-            style: TextStyle(
-                fontFamily: 'Poppins',
-                fontWeight: FontWeight.w700, fontSize: 15)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Supprimer ce message ?',
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+          ),
+        ),
         content: const Text(
-            'Ce message sera supprimé pour tout le monde.',
-            style: TextStyle(fontFamily: 'Poppins', fontSize: 13)),
+          'Ce message sera supprimé pour tout le monde.',
+          style: TextStyle(fontFamily: 'Poppins', fontSize: 13),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler',
-                style: TextStyle(fontFamily: 'Poppins')),
+            child: const Text(
+              'Annuler',
+              style: TextStyle(fontFamily: 'Poppins'),
+            ),
           ),
           TextButton(
             onPressed: () async {
@@ -205,11 +248,14 @@ class _ConversationScreenState extends State<ConversationScreen> {
                 _cache.remove(msg.id);
               });
             },
-            child: const Text('Supprimer',
-                style: TextStyle(
-                    fontFamily: 'Poppins',
-                    color: KademiColors.erreur,
-                    fontWeight: FontWeight.w600)),
+            child: const Text(
+              'Supprimer',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                color: KademiColors.erreur,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -251,8 +297,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
             color: Colors.white,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Row(
                   children: [
                     // Retour
@@ -289,19 +334,38 @@ class _ConversationScreenState extends State<ConversationScreen> {
                               color: KademiColors.textePrincipal,
                             ),
                           ),
+                          const SizedBox(height: 1),
+                          // ── Sous-titre dynamique ──────────────────
                           if (_quelquUnEcrit)
-                            const Text(
-                              'en train d\'écrire...',
-                              style: TextStyle(
+                            Text(
+                              _texteTyping(),
+                              style: const TextStyle(
                                 fontFamily: 'Poppins',
                                 fontSize: 11,
                                 color: KademiColors.bleuCyan,
                                 fontStyle: FontStyle.italic,
                               ),
                             )
+                          else if (!widget.conversation.estGroupe &&
+                              _utilisateursEnLigne.isNotEmpty)
+                            Row(
+                              children: const [
+                                _PointEnLigne(),
+                                SizedBox(width: 4),
+                                Text(
+                                  'En ligne',
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 11,
+                                    color: Color(0xFF059669),
+                                  ),
+                                ),
+                              ],
+                            )
                           else if (widget.conversation.estGroupe)
                             Text(
-                              '${widget.conversation.membres.length} membres',
+                              '${widget.conversation.membres.length} membres'
+                              '${_utilisateursEnLigne.isNotEmpty ? ' · ${_utilisateursEnLigne.length} en ligne' : ''}',
                               style: const TextStyle(
                                 fontFamily: 'Poppins',
                                 fontSize: 11,
@@ -339,8 +403,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       ),
                     )
                   : _messages.isEmpty
-                      ? const _ChatVide()
-                      : _buildListe(),
+                  ? const _ChatVide()
+                  : _buildListe(),
             ),
 
             // ── Barre de saisie ──────────────────────────
@@ -350,7 +414,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
               replyMessage: _replyMessage,
               onAnnulerReply: () => setState(() => _replyMessage = null),
               onTyping: (frappe) {
-                // TODO : envoyer signal typing via Supabase Presence
+                // envoyer signal typing via Supabase Presence
+                if (_canalPresence != null) {
+                  _service.envoyerTyping(
+                    canal: _canalPresence!,
+                    userId: widget.monId,
+                    userNom: widget.monNom,
+                    frappe: frappe,
+                  );
+                }
               },
             ),
           ],
@@ -371,27 +443,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
         final precedent = i > 0 ? _messages[i - 1] : null;
 
         // Séparateur de date
-        final afficherDate =
-            precedent == null || !msg.memJourQue(precedent);
+        final afficherDate = precedent == null || !msg.memJourQue(precedent);
 
         // Afficher avatar si le message précédent est d'un autre auteur
-        final afficherAvatar = !estMoi &&
-            (precedent == null ||
-                precedent.expediteurId != msg.expediteurId);
+        final afficherAvatar =
+            !estMoi &&
+            (precedent == null || precedent.expediteurId != msg.expediteurId);
 
         // Afficher nom dans les groupes
-        final afficherNom = widget.conversation.estGroupe &&
-            !estMoi &&
-            afficherAvatar;
+        final afficherNom =
+            widget.conversation.estGroupe && !estMoi && afficherAvatar;
 
         // Message cité
-        final replyMsg =
-            msg.replyTo != null ? _cache[msg.replyTo] : null;
+        final replyMsg = msg.replyTo != null ? _cache[msg.replyTo] : null;
 
         return Column(
           children: [
-            if (afficherDate)
-              DateSeparateur(date: msg.createdAt),
+            if (afficherDate) DateSeparateur(date: msg.createdAt),
             MessageBubble(
               message: msg,
               estMoi: estMoi,
@@ -406,6 +474,65 @@ class _ConversationScreenState extends State<ConversationScreen> {
       },
     );
   }
+
+  void _rejoindrePresence() {
+    _canalPresence = _service.rejoindrePresence(
+      convId: widget.conversation.id,
+      userId: widget.monId,
+      userNom: widget.monNom,
+      onPresenceChange: (utilisateurs) {
+        if (!mounted) return;
+        final enLigne = <String>{};
+        for (final u in utilisateurs) {
+          final uid = u['user_id'] as String? ?? '';
+          if (uid != widget.monId) enLigne.add(uid);
+        }
+        setState(
+          () => _utilisateursEnLigne
+            ..clear()
+            ..addAll(enLigne),
+        );
+      },
+    );
+
+    _service.ecouterTyping(
+      canal: _canalPresence!,
+      monId: widget.monId,
+      onTyping: (userId, nom, frappe) {
+        if (!mounted) return;
+        setState(() {
+          if (frappe) {
+            _utilisateursEnTrain[userId] = true;
+          } else {
+            _utilisateursEnTrain.remove(userId);
+          }
+          _quelquUnEcrit = _utilisateursEnTrain.isNotEmpty;
+        });
+      },
+    );
+  }
+
+  // ─── MÉTHODE _abonnerLectures — au niveau de la classe ────────
+  void _abonnerLectures() {
+    _canalLectures = _service.ecouterLectures(widget.conversation.id, (
+      messageId,
+    ) {
+      if (!mounted) return;
+      setState(() {
+        final index = _messages.indexWhere((m) => m.id == messageId);
+        if (index != -1) {
+          final msg = _messages[index];
+          // N'incrémenter que si c'est MON message lu par quelqu'un d'autre
+          if (msg.expediteurId == widget.monId) {
+            _messages[index] = msg.copyWith(
+              lecturesCount: msg.lecturesCount + 1,
+            );
+            _cache[messageId] = _messages[index];
+          }
+        }
+      });
+    });
+  }
 }
 
 // ─── Avatar dans l'AppBar ────────────────────────────────────
@@ -413,18 +540,15 @@ class _AvatarAppBar extends StatelessWidget {
   final ConversationModel conversation;
   final String monId;
 
-  const _AvatarAppBar({
-    required this.conversation,
-    required this.monId,
-  });
+  const _AvatarAppBar({required this.conversation, required this.monId});
 
   @override
   Widget build(BuildContext context) {
     final couleur = conversation.estClasse
         ? const Color(0xFFD97706)
         : conversation.estGroupe
-            ? const Color(0xFF7C3AED)
-            : KademiColors.bleuProfond;
+        ? const Color(0xFF7C3AED)
+        : KademiColors.bleuProfond;
 
     final initiales = conversation.initiales(monId);
 
@@ -492,6 +616,54 @@ class _ChatVide extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PointEnLigne extends StatefulWidget {
+  const _PointEnLigne();
+
+  @override
+  State<_PointEnLigne> createState() => _PointEnLigneState();
+}
+
+class _PointEnLigneState extends State<_PointEnLigne>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (_, __) => Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(
+          color: Color.lerp(
+            const Color(0xFF059669),
+            const Color(0xFF34D399),
+            _anim.value,
+          ),
+          shape: BoxShape.circle,
+        ),
       ),
     );
   }

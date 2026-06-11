@@ -3,16 +3,17 @@
 class ConversationModel {
   final String id;
   final String? nom;
-  final String type; // 'direct' | 'groupe' | 'classe'
+  final String type;
   final String? photoUrl;
   final String? creePar;
   final String? dernierMessage;
+  final String? dernierExpediteurId; // pour la double coche
   final DateTime derniereActivite;
   final DateTime createdAt;
 
-  // Chargés séparément
   List<MembreModel> membres;
   int nonLus;
+  bool dernierMessageLu; // true si lu par au moins 1 autre
 
   ConversationModel({
     required this.id,
@@ -21,10 +22,12 @@ class ConversationModel {
     this.photoUrl,
     this.creePar,
     this.dernierMessage,
+    this.dernierExpediteurId,
     required this.derniereActivite,
     required this.createdAt,
     this.membres = const [],
     this.nonLus = 0,
+    this.dernierMessageLu = false,
   });
 
   factory ConversationModel.depuisMap(Map<String, dynamic> map) {
@@ -35,6 +38,7 @@ class ConversationModel {
       photoUrl: map['photo_url'],
       creePar: map['cree_par'],
       dernierMessage: map['dernier_message'],
+      dernierExpediteurId: map['dernier_expediteur_id'], 
       derniereActivite: map['derniere_activite'] != null
           ? DateTime.parse(map['derniere_activite'])
           : DateTime.now(),
@@ -44,24 +48,17 @@ class ConversationModel {
     );
   }
 
-  // Nom affiché selon le type et les membres
   String nomAffiche(String monId) {
     if (type == 'groupe' || type == 'classe') return nom ?? 'Groupe';
-    // Pour 'direct' : nom de l'autre membre
     final autre = membres.firstWhere(
       (m) => m.userId != monId,
       orElse: () => membres.isNotEmpty
           ? membres.first
-          : MembreModel(
-              conversationId: id,
-              userId: '',
-              userNom: 'Inconnu',
-            ),
+          : MembreModel(conversationId: id, userId: '', userNom: 'Inconnu'),
     );
     return autre.userNom;
   }
 
-  // Initiales pour l'avatar
   String initiales(String monId) {
     final n = nomAffiche(monId);
     if (n.isEmpty) return '?';

@@ -7,12 +7,15 @@ class MessageModel {
   final String expediteurNom;
   final String? expediteurPhoto;
   final String? contenu;
-  final String type; // 'texte' | 'image' | 'document'
+  final String type;
   final String? imageUrl;
-  final String? replyTo;     // id du message auquel on répond
-  final String? replyContenu; // contenu du message cité (chargé côté client)
-  final List<String> luPar;
+  final String? replyTo;
+  final String? replyContenu;
   final DateTime createdAt;
+
+  // Chargé séparément après requête JOIN ou RPC
+  int lecturesCount;
+  bool luParMoi; // true si auth.uid() a une entrée dans message_lectures
 
   MessageModel({
     required this.id,
@@ -25,8 +28,9 @@ class MessageModel {
     this.imageUrl,
     this.replyTo,
     this.replyContenu,
-    this.luPar = const [],
     required this.createdAt,
+    this.lecturesCount = 0,
+    this.luParMoi = false,
   });
 
   factory MessageModel.depuisMap(Map<String, dynamic> map) {
@@ -40,10 +44,10 @@ class MessageModel {
       type: map['type'] ?? 'texte',
       imageUrl: map['image_url'],
       replyTo: map['reply_to'],
-      luPar: map['lu_par'] != null
-          ? List<String>.from(map['lu_par'])
-          : [],
       createdAt: DateTime.parse(map['created_at']),
+      // Chargés via JOIN si disponibles
+      lecturesCount: map['lectures_count'] ?? 0,
+      luParMoi: map['lu_par_moi'] ?? false,
     );
   }
 
@@ -57,23 +61,42 @@ class MessageModel {
       'type': type,
       'image_url': imageUrl,
       'reply_to': replyTo,
-      'lu_par': luPar,
+      // lu_par supprimé — géré par message_lectures
     };
   }
 
-  bool estLuPar(String userId) => luPar.contains(userId);
+  MessageModel copyWith({int? lecturesCount, bool? luParMoi}) {
+    return MessageModel(
+      id: id,
+      conversationId: conversationId,
+      expediteurId: expediteurId,
+      expediteurNom: expediteurNom,
+      expediteurPhoto: expediteurPhoto,
+      contenu: contenu,
+      type: type,
+      imageUrl: imageUrl,
+      replyTo: replyTo,
+      replyContenu: replyContenu,
+      createdAt: createdAt,
+      lecturesCount: lecturesCount ?? this.lecturesCount,
+      luParMoi: luParMoi ?? this.luParMoi,
+    );
+  }
+
+  
+
+  // ← Lu par au moins 1 autre personne
+  bool get estLu => lecturesCount > 0;
   bool get estImage => type == 'image';
   bool get estTexte => type == 'texte';
   bool get aReply => replyTo != null;
 
-  // Heure courte : "14:32"
   String get heureCourte {
     final h = createdAt.hour.toString().padLeft(2, '0');
     final m = createdAt.minute.toString().padLeft(2, '0');
     return '$h:$m';
   }
 
-  // Même jour qu'un autre message
   bool memJourQue(MessageModel autre) {
     return createdAt.year == autre.createdAt.year &&
         createdAt.month == autre.createdAt.month &&

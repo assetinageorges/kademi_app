@@ -18,13 +18,14 @@ class DocumentService {
   /// Charger les documents d'une promotion/cible spécifique
   Future<List<DocumentModel>> chargerDocuments(String targetPath) async {
     try {
+      debugPrint('📂 Chargement pour targetPath : $targetPath');
       final data = await _supabase
           .from('documents')
           .select()
-          .eq('target_path', targetPath)
+          .or('target_path.eq.$targetPath,target_path.eq.CAMPUS,target_path.eq.FILIERE')
           .order('created_at', ascending: false)
           .limit(50);
-
+      debugPrint('📄 Documents trouvés : ${(data as List).length}');
       return (data as List).map((e) => DocumentModel.depuisMap(e)).toList();
     } catch (e) {
       debugPrint('Erreur chargement documents : $e');

@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/user_model.dart';
 import '../services/auth_service.dart';
+import '../services/notification_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
@@ -69,6 +70,7 @@ class AuthProvider extends ChangeNotifier {
         _erreurReseau = profil == null
             ? 'Connecté, mais profil non chargé (hors ligne).'
             : null;
+        await NotificationService.instance.synchroniserToken(user.id);
         notifyListeners();
       }
     } catch (e) {
@@ -104,6 +106,7 @@ class AuthProvider extends ChangeNotifier {
 
       if (user != null) {
         _currentUser = await _authService.obtenirProfil(user.id);
+        await NotificationService.instance.synchroniserToken(user.id);
         notifyListeners();
       } else {
         throw Exception("L'inscription a échoué.");
@@ -211,6 +214,7 @@ class AuthProvider extends ChangeNotifier {
 
   // ── DÉCONNEXION ──────────────────────────────────────────
   Future<void> logout() async {
+    await NotificationService.instance.desactiverToken();
     await _authService.seDeconnecter();
     _currentUser = null;
     _selectedUniversity = null;

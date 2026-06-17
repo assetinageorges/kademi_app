@@ -71,7 +71,7 @@ class DocumentProvider extends ChangeNotifier {
           '${utilisateur.niveau}_${utilisateur.domaine}_${utilisateur.university}'
               .toUpperCase()
               .replaceAll(' ', '_');
-
+       debugPrint('👤 targetPath étudiant : $targetPath');
       _documents = await _service.chargerDocuments(targetPath);
 
       // Vérification cache local Mobile uniquement
@@ -87,6 +87,7 @@ class DocumentProvider extends ChangeNotifier {
       _chargement = false;
       notifyListeners();
     }
+    
   }
 
   Future<void> rafraichir(UserModel utilisateur) async {

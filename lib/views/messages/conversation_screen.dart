@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:async'; // ← Timer
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+import 'package:kademi_app/core/navigation/navigation_state.dart';
+
 import 'package:kademi_app/data/modeles/conversation_model.dart';
 import 'package:kademi_app/data/modeles/message_model.dart';
 import 'package:kademi_app/data/providers/message_provider.dart';
@@ -77,16 +79,27 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void initState() {
     super.initState();
-    _chargerMessages();
+    // ① S'abonner d'abord — ne rien rater
     _abonner();
     _abonnerLectures();
     _rejoindrePresence();
+
+    // ② Charger ensuite — les messages reçus pendant le chargement
+    //    seront captés par le canal déjà actif
+    _chargerMessages();
+
     // Marquer tous les messages comme lus à l'ouverture
     _service.marquerTousLus(widget.conversation.id, widget.monId);
+
+    // ← Signaler qu'on entre dans cette conversation
+    NavigationState.instance.ouvrirConversation(widget.conversation.id);
   }
 
   @override
   void dispose() {
+    // ← Signaler qu'on quitte la conversation
+    NavigationState.instance.fermerConversation();
+
     _canalPresence?.unsubscribe();
     _canalLectures?.unsubscribe();
     _canal?.unsubscribe();
@@ -115,14 +128,37 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _canal = _service.ecouterMessages(
       widget.conversation.id,
       (nouveau) {
-        // Ignorer si c'est le mien (déjà ajouté optimistement)
-        if (nouveau.expediteurId == widget.monId &&
-            _messages.any((m) => m.id == nouveau.id))
+        // ← Vérifier par ID réel (pas tmp_xxx) ET par contenu+heure
+        final dejaDans = _messages.any(
+          (m) =>
+              m.id == nouveau.id ||
+              // Doublon optimiste : même expéditeur + même contenu + < 5s d'écart
+              (m.expediteurId == nouveau.expediteurId &&
+                  m.contenu == nouveau.contenu &&
+                  nouveau.createdAt.difference(m.createdAt).inSeconds.abs() <
+                      5 &&
+                  m.id.startsWith('tmp_')),
+        );
+
+        if (dejaDans) {
+          // Remplacer le message optimiste par le vrai
+          setState(() {
+            _messages.removeWhere(
+              (m) =>
+                  m.id.startsWith('tmp_') &&
+                  m.contenu == nouveau.contenu &&
+                  m.expediteurId == nouveau.expediteurId,
+            );
+            _messages.add(nouveau);
+            _cache[nouveau.id] = nouveau;
+          });
           return;
+        }
+  
+        // Nouveau message d'un autre utilisateur
         _cache[nouveau.id] = nouveau;
         setState(() => _messages.add(nouveau));
         _scrollerEnBas();
-        // Marquer comme lu
         _service.marquerLu(nouveau.id, widget.monId);
       },
       (id) => setState(() {

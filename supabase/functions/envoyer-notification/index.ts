@@ -3,14 +3,6 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 // ─── Types ───────────────────────────────────────────────────
-interface PayloadNotification {
-  cible_id: string        // ID de l'utilisateur qui a publié
-  titre: string           // Titre de la notification
-  corps: string           // Corps du message
-  route?: string          // Route de navigation (ex: '/documents/abc')
-  type: 'document' | 'story' | 'annonce' | 'follow'
-}
-
 interface FcmMessage {
   token: string
   notification: { title: string; body: string }
@@ -21,7 +13,8 @@ interface FcmMessage {
 
 // ─── Obtenir un Access Token Google OAuth2 ───────────────────
 async function obtenirAccessTokenGoogle(): Promise<string> {
-  const clePrivee = Deno.env.get('FIREBASE_PRIVATE_KEY')!.replace(/\\n/g, '\n')
+  const clePrivee = Deno.env.get('FIREBASE_PRIVATE_KEY')!
+    .replace(/\\n/g, '\n')
   const clientEmail = Deno.env.get('FIREBASE_CLIENT_EMAIL')!
 
   const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
@@ -35,7 +28,6 @@ async function obtenirAccessTokenGoogle(): Promise<string> {
     exp: maintenant + 3600,
   }))
 
-  // Signer le JWT avec la clé privée Firebase
   const contenuJwt = `${header}.${payload}`
   const cle = await crypto.subtle.importKey(
     'pkcs8',
@@ -51,9 +43,10 @@ async function obtenirAccessTokenGoogle(): Promise<string> {
     new TextEncoder().encode(contenuJwt),
   )
 
-  const jwt = `${contenuJwt}.${btoa(String.fromCharCode(...new Uint8Array(signature)))}`
+  const jwt = `${contenuJwt}.${btoa(
+    String.fromCharCode(...new Uint8Array(signature))
+  )}`
 
-  // Échanger le JWT contre un access token
   const reponse = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -73,7 +66,8 @@ async function envoyerFcm(
   projetId: string,
   message: FcmMessage,
 ): Promise<{ succes: boolean; token: string }> {
-  const url = `https://fcm.googleapis.com/v1/projects/${projetId}/messages:send`
+  const url =
+    `https://fcm.googleapis.com/v1/projects/${projetId}/messages:send`
 
   const reponse = await fetch(url, {
     method: 'POST',
@@ -95,45 +89,43 @@ async function envoyerFcm(
 
 // ─── Handler principal ────────────────────────────────────────
 serve(async (req: Request) => {
-  // Vérification méthode
   if (req.method !== 'POST') {
     return new Response('Méthode non autorisée', { status: 405 })
   }
 
   try {
     const body = await req.json()
+
     // ── Détection du format ──────────────────────────────────
     // Format Webhook Supabase : { type, table, record, old_record }
     // Format appel direct     : { cible_id, titre, corps, type, route }
-
     let cible_id: string
     let titre: string
     let corps: string
     let type: string
     let route: string
+    // ← Payload FCM data — construit ici dans le handler
+    const payloadData: Record<string, string> = {}
 
     if (body.record) {
-      // ← Vient du Webhook Supabase (INSERT sur documents)
+      // ← Webhook Supabase (INSERT sur documents)
       const doc = body.record
       cible_id = doc.auteur_id
       titre    = `📄 Nouveau document de ${doc.auteur_nom}`
       corps    = doc.titre
       type     = 'document'
       route    = '/documents'
-
       console.log(`📥 Webhook reçu — document : ${doc.titre}`)
     } else {
-      // ← Vient d'un appel direct Flutter
+      // ← Appel direct Flutter
       cible_id = body.cible_id
       titre    = body.titre
       corps    = body.corps
       type     = body.type ?? 'document'
       route    = body.route ?? '/documents'
-
       console.log(`📥 Appel direct — cible : ${cible_id}`)
     }
 
-    
     // Validation
     if (!cible_id || !titre || !corps) {
       return new Response(
@@ -142,51 +134,75 @@ serve(async (req: Request) => {
       )
     }
 
-    // Client Supabase avec la clé service (accès admin)
+    // ← Construire le payloadData APRÈS validation
+    payloadData['type']     = type
+    payloadData['cible_id'] = cible_id
+    payloadData['route']    = route
+
+    // Pour les messages — ajouter conversation_id et expéditeur
+    if (type === 'message' && body.conversation_id) {
+      payloadData['conversation_id'] = body.conversation_id
+      payloadData['expediteur_nom']  = body.expediteur_nom ?? ''
+    }
+
+    // Client Supabase admin
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // ① Récupérer tous les abonnés de la cible
+    // ① Récupérer les abonnés de la cible
     const { data: abonnes, error: erreurAbonnes } = await supabase
       .from('suivis')
       .select('abonne_id')
       .eq('cible_id', cible_id)
 
     if (erreurAbonnes) throw erreurAbonnes
-    if (!abonnes || abonnes.length === 0) {
+
+    // Pour les messages directs : destinataire unique (pas via suivis)
+    let idsDestinataires: string[] = []
+
+    if (type === 'message' && body.destinataire_id) {
+      // ← Message direct → 1 seul destinataire
+      idsDestinataires = [body.destinataire_id]
+    } else if (abonnes && abonnes.length > 0) {
+      // ← Document/annonce → tous les abonnés
+      idsDestinataires = abonnes.map(
+        (a: { abonne_id: string }) => a.abonne_id
+      )
+    }
+
+    if (idsDestinataires.length === 0) {
       return new Response(
-        JSON.stringify({ message: 'Aucun abonné trouvé', envoyes: 0 }),
+        JSON.stringify({ message: 'Aucun destinataire', envoyes: 0 }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       )
     }
 
-    const idsAbonnes = abonnes.map((a: { abonne_id: string }) => a.abonne_id)
-    console.log(`📢 ${idsAbonnes.length} abonnés trouvés pour ${cible_id}`)
+    console.log(`📢 ${idsDestinataires.length} destinataire(s)`)
 
-    // ② Récupérer les tokens FCM actifs de ces abonnés
+    // ② Récupérer les tokens FCM actifs
     const { data: tokens, error: erreurTokens } = await supabase
       .from('user_tokens')
       .select('fcm_token, user_id, appareil_id')
-      .in('user_id', idsAbonnes)
+      .in('user_id', idsDestinataires)
       .eq('actif', true)
 
     if (erreurTokens) throw erreurTokens
     if (!tokens || tokens.length === 0) {
       return new Response(
-        JSON.stringify({ message: 'Aucun token actif trouvé', envoyes: 0 }),
+        JSON.stringify({ message: 'Aucun token actif', envoyes: 0 }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       )
     }
 
     console.log(`🔑 ${tokens.length} tokens à notifier`)
 
-    // ③ Obtenir l'access token Google OAuth2
+    // ③ Access token Google
     const accessToken = await obtenirAccessTokenGoogle()
     const projetId = Deno.env.get('FIREBASE_PROJECT_ID')!
 
-    // ④ Envoyer les notifications en parallèle (par lots de 100)
+    // ④ Envoi par lots de 100
     const resultats: { succes: boolean; token: string }[] = []
     const tailleLot = 100
 
@@ -197,11 +213,7 @@ serve(async (req: Request) => {
         envoyerFcm(accessToken, projetId, {
           token: t.fcm_token,
           notification: { title: titre, body: corps },
-          data: {
-            type,
-            cible_id,
-            route: route ?? '/',
-          },
+          data: payloadData, // ← payloadData correctement construit
           android: { priority: 'high' },
           apns: { payload: { aps: { sound: 'default' } } },
         })
@@ -213,7 +225,7 @@ serve(async (req: Request) => {
       })
     }
 
-    // ⑤ Désactiver les tokens invalides (token expiré / désinstallation)
+    // ⑤ Désactiver les tokens invalides
     const tokensEchoues = resultats
       .filter((r) => !r.succes)
       .map((r) => r.token)
@@ -223,8 +235,7 @@ serve(async (req: Request) => {
         .from('user_tokens')
         .update({ actif: false })
         .in('fcm_token', tokensEchoues)
-
-      console.log(`🗑️ ${tokensEchoues.length} tokens invalides désactivés`)
+      console.log(`🗑️ ${tokensEchoues.length} tokens désactivés`)
     }
 
     const nbSucces = resultats.filter((r) => r.succes).length
@@ -247,7 +258,7 @@ serve(async (req: Request) => {
   }
 })
 
-// ─── Helper : convertir PEM en ArrayBuffer ────────────────────
+// ─── Helper PEM → ArrayBuffer ─────────────────────────────────
 function _pemVersArrayBuffer(pem: string): ArrayBuffer {
   const base64 = pem
     .replace('-----BEGIN PRIVATE KEY-----', '')

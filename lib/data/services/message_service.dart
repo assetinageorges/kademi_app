@@ -297,6 +297,34 @@ class MessageService {
     }
   }
 
+  Future<void> notifierNouveauMessage({
+    required String destinataireId,
+    required String expediteurNom,
+    required String contenu,
+    required String convId,
+  }) async {
+    try {
+      await _supabase.functions.invoke(
+        'envoyer-notification',
+        body: {
+          'cible_id': destinataireId,
+          'destinataire_id': destinataireId,
+          'titre': expediteurNom,
+          'corps': contenu.length > 80
+              ? '${contenu.substring(0, 80)}...'
+              : contenu,
+          'type': 'message',
+          'conversation_id': convId, // ← clé pour le filtre foreground
+          'expediteur_nom': expediteurNom,
+          'route': '/messages/$convId',
+        },
+      );
+    } catch (e) {
+      debugPrint('Erreur notification message : $e');
+      // Non bloquant
+    }
+  }
+
   // ─── LECTURE ─────────────────────────────────────────────────
   RealtimeChannel ecouterLectures(
     String convId,
@@ -390,7 +418,7 @@ class MessageService {
     void Function(MessageModel) onNouveauMessage,
     void Function(String messageId) onMessageSupprime,
   ) {
-    return _supabase
+    final canal = _supabase
         .channel('messages_$convId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
@@ -403,7 +431,8 @@ class MessageService {
           ),
           callback: (payload) {
             try {
-              onNouveauMessage(MessageModel.depuisMap(payload.newRecord));
+              final msg = MessageModel.depuisMap(payload.newRecord);
+              onNouveauMessage(msg);
             } catch (e) {
               debugPrint('Erreur realtime message : $e');
             }
@@ -413,12 +442,25 @@ class MessageService {
           event: PostgresChangeEvent.delete,
           schema: 'public',
           table: 'messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'conversation_id',
+            value: convId,
+          ),
           callback: (payload) {
             final id = payload.oldRecord['id'] as String?;
             if (id != null) onMessageSupprime(id);
           },
         )
-        .subscribe();
+        .subscribe((status, error) {
+          // ← Logger le statut pour diagnostiquer
+          debugPrint('📡 Realtime messages_$convId : $status');
+          if (error != null) {
+            debugPrint('❌ Erreur Realtime : $error');
+          }
+        });
+
+    return canal;
   }
 
   RealtimeChannel ecouterConversations(

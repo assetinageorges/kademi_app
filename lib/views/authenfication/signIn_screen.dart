@@ -1,9 +1,11 @@
 // signin_screen.dart
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:provider/provider.dart';
+import 'package:kademi_app/data/services/notification_service.dart';
 import '../../views/home/home_screen.dart';
 import '../widgets-reutile/show_error.dart';
 
@@ -19,8 +21,8 @@ class _SigninScreenState extends State<SigninScreen> {
   final TextEditingController _passwordController = TextEditingController();
   final TextEditingController _passwordValController = TextEditingController();
 
-  bool _showPassword = false;        // ✅ toggle password
-  bool _showPasswordVal = false;     // ✅ toggle confirm password
+  bool _showPassword = false; // ✅ toggle password
+  bool _showPasswordVal = false; // ✅ toggle confirm password
 
   @override
   void dispose() {
@@ -97,62 +99,88 @@ class _SigninScreenState extends State<SigninScreen> {
                     final pass = _passwordController.text.trim();
                     final passConfirm = _passwordValController.text.trim();
 
-                    if (name.isEmpty || email.isEmpty ||
-                        pass.isEmpty || passConfirm.isEmpty) {
+                    if (name.isEmpty ||
+                        email.isEmpty ||
+                        pass.isEmpty ||
+                        passConfirm.isEmpty) {
                       SnackbarUtils.showError(
-                          context, "Veuillez remplir tous les champs");
+                        context,
+                        "Veuillez remplir tous les champs",
+                      );
                       return;
                     }
                     if (pass != passConfirm) {
                       //  Une seule vérification (doublon supprimé)
-                      SnackbarUtils.showError(context,
-                          "Les mots de passe ne correspondent pas");
+                      SnackbarUtils.showError(
+                        context,
+                        "Les mots de passe ne correspondent pas",
+                      );
                       return;
                     }
                     if (pass.length < 8) {
                       //  8 caractères minimum (cohérent avec validators.dart)
-                      SnackbarUtils.showError(context,
-                          "Le mot de passe doit faire au moins 8 caractères");
+                      SnackbarUtils.showError(
+                        context,
+                        "Le mot de passe doit faire au moins 8 caractères",
+                      );
                       return;
                     }
 
                     try {
+                      // 1. Inscription et connexion de l'utilisateur
                       await context.read<AuthProvider>().registerComplete(
-                            name: name,
-                            email: email,
-                            password: pass,
-                          );
+                        name: name,
+                        email: email,
+                        password: pass,
+                      );
+                      // 🎯Synchronisation immédiate du token !
+                      // Maintenant que registerComplete a réussi, l'utilisateur est connecté.
+                      final user = Supabase.instance.client.auth.currentUser;
+                      if (user != null) {
+                        await NotificationService.instance.synchroniserToken(
+                          user.id,
+                        );
+                      }
                       if (mounted) {
                         Navigator.pushAndRemoveUntil(
                           context,
                           MaterialPageRoute(
-                              builder: (context) => const HomeScreen()),
+                            builder: (context) => const HomeScreen(),
+                          ),
                           (route) => false,
                         );
                       }
                     } catch (e) {
-                      if (mounted) SnackbarUtils.showError(context, e.toString());
+                      if (mounted)
+                        SnackbarUtils.showError(context, e.toString());
                     }
                   },
             style: ElevatedButton.styleFrom(
               backgroundColor: KademiColors.bleuProfond,
-              padding: const EdgeInsets.symmetric(horizontal: 100, vertical: 15),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 100,
+                vertical: 15,
+              ),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30)),
+                borderRadius: BorderRadius.circular(30),
+              ),
             ),
             child: authProvider.isLoading
                 ? const SizedBox(
                     width: 20,
                     height: 20,
                     child: CircularProgressIndicator(
-                        color: KademiColors.bleuCyan, strokeWidth: 2),
+                      color: KademiColors.bleuCyan,
+                      strokeWidth: 2,
+                    ),
                   )
                 : const Text(
                     "S'inscrire",
                     style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold),
+                      fontSize: 16,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
           ),
         ),
@@ -163,10 +191,11 @@ class _SigninScreenState extends State<SigninScreen> {
             const Text(
               "Tu as déjà un compte ? ",
               style: TextStyle(
-                  fontFamily: "Poppins",
-                  fontSize: 13,
-                  fontWeight: FontWeight.w100,
-                  color: KademiColors.bleuMoyen),
+                fontFamily: "Poppins",
+                fontSize: 13,
+                fontWeight: FontWeight.w100,
+                color: KademiColors.bleuMoyen,
+              ),
             ),
             GestureDetector(
               onTap: () => Navigator.push(
@@ -178,7 +207,7 @@ class _SigninScreenState extends State<SigninScreen> {
                 style: TextStyle(
                   fontFamily: "Poppins",
                   fontSize: 13,
-                  color: KademiColors.bleuCyan, 
+                  color: KademiColors.bleuCyan,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -259,11 +288,16 @@ Widget _buildSignInTextField({
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: KademiColors.bleuProfond.withOpacity(0.1), width: 2.0),
+          color: KademiColors.bleuProfond.withOpacity(0.1),
+          width: 2.0,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: KademiColors.bleuCyan, width: 2), // ✅
+        borderSide: const BorderSide(
+          color: KademiColors.bleuCyan,
+          width: 2,
+        ), // ✅
       ),
     ),
   );
@@ -281,8 +315,10 @@ Widget _buildPasswordField({
     obscureText: !showPassword,
     style: const TextStyle(fontSize: 16, color: KademiColors.bleuProfond),
     decoration: InputDecoration(
-      prefixIcon: Icon(Icons.lock,
-          color: KademiColors.bleuProfond.withOpacity(0.5)),
+      prefixIcon: Icon(
+        Icons.lock,
+        color: KademiColors.bleuProfond.withOpacity(0.5),
+      ),
       suffixIcon: IconButton(
         icon: Icon(
           showPassword ? Icons.visibility_off : Icons.visibility,
@@ -298,7 +334,9 @@ Widget _buildPasswordField({
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(
-            color: KademiColors.bleuProfond.withOpacity(0.1), width: 2.0),
+          color: KademiColors.bleuProfond.withOpacity(0.1),
+          width: 2.0,
+        ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),

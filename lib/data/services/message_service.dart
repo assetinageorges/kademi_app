@@ -304,6 +304,7 @@ class MessageService {
     required String convId,
   }) async {
     try {
+      debugPrint('📤 Envoi notif à : $destinataireId');
       await _supabase.functions.invoke(
         'envoyer-notification',
         body: {
@@ -319,6 +320,7 @@ class MessageService {
           'route': '/messages/$convId',
         },
       );
+      debugPrint('📤 Notification envoyée à : $destinataireId');
     } catch (e) {
       debugPrint('Erreur notification message : $e');
       // Non bloquant

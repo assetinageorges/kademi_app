@@ -210,6 +210,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         _messages.removeWhere((m) => m.id == optimiste.id);
         _messages.add(reel);
       });
+      _notifierMembres(contenu);
 
       // Mettre à jour la liste des conversations
       if (mounted) {
@@ -248,6 +249,23 @@ class _ConversationScreenState extends State<ConversationScreen> {
       },
     );
   }
+
+  // ─── NOTIFIER LES AUTRES MEMBRES ─────────────────────────────
+Future<void> _notifierMembres(String contenu) async {
+  // Récupérer les autres membres de la conversation
+  final autresMembers = widget.conversation.membres
+      .where((m) => m.userId != widget.monId)
+      .toList();
+
+  for (final membre in autresMembers) {
+    await _service.notifierNouveauMessage(
+      destinataireId: membre.userId,
+      expediteurNom: widget.monNom,
+      contenu: contenu,
+      convId: widget.conversation.id,
+    );
+  }
+}
 
   // ─── SUPPRIMER ───────────────────────────────────────────
   Future<void> _supprimerMessage(MessageModel msg) async {

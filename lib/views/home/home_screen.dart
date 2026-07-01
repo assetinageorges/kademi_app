@@ -345,8 +345,8 @@ class _HomeScreenState extends State<HomeScreen>
           ),
 
           // ── Stories ────────────────────────────────
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-          SliverToBoxAdapter(child: _buildStoriesSection()),
+          // const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          // SliverToBoxAdapter(child: _buildStoriesSection()),
 
           // ── Filtres chips ──────────────────────────
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
@@ -422,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen>
               children: [
                 _buildSearchBar(),
                 const SizedBox(height: 16),
-                _buildStoriesSection(),
+                // _buildStoriesSection(),
                 const SizedBox(height: 14),
                 _buildFiltreChips(),
                 const SizedBox(height: 14),

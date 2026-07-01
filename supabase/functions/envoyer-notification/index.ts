@@ -1,4 +1,3 @@
-// supabase/functions/envoyer-notification/index.ts
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -13,14 +12,27 @@ interface FcmMessage {
 
 // ─── Obtenir un Access Token Google OAuth2 ───────────────────
 async function obtenirAccessTokenGoogle(): Promise<string> {
-  const clePrivee = Deno.env.get('FIREBASE_PRIVATE_KEY')!
-    .replace(/\\n/g, '\n')
+  const clePriveeBrute = Deno.env.get('FIREBASE_PRIVATE_KEY')!
   const clientEmail = Deno.env.get('FIREBASE_CLIENT_EMAIL')!
 
-  const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+  // ← Nettoyage robuste de la clé
+  const clePrivee = clePriveeBrute
+    .replace(/\\n/g, '\n')      // \n textuels → vrais sauts de ligne
+    .replace(/^"/, '')           // guillemet ouvrant éventuel
+    .replace(/"$/, '')           // guillemet fermant éventuel
+    .trim()
+
+  console.log('🔑 Email service account :', clientEmail)
+  console.log('🔑 Début clé :', clePrivee.substring(0, 50))
+
   const maintenant = Math.floor(Date.now() / 1000)
 
-  const payload = btoa(JSON.stringify({
+  // ← URL-safe Base64 sans padding (requis pour JWT)
+  const base64url = (str: string) =>
+    btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
+
+  const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+  const claims = base64url(JSON.stringify({
     iss: clientEmail,
     scope: 'https://www.googleapis.com/auth/firebase.messaging',
     aud: 'https://oauth2.googleapis.com/token',
@@ -28,7 +40,9 @@ async function obtenirAccessTokenGoogle(): Promise<string> {
     exp: maintenant + 3600,
   }))
 
-  const contenuJwt = `${header}.${payload}`
+  const contenuJwt = `${header}.${claims}`
+
+  // ← Import de la clé
   const cle = await crypto.subtle.importKey(
     'pkcs8',
     _pemVersArrayBuffer(clePrivee),
@@ -37,16 +51,20 @@ async function obtenirAccessTokenGoogle(): Promise<string> {
     ['sign'],
   )
 
-  const signature = await crypto.subtle.sign(
+  const signatureBuffer = await crypto.subtle.sign(
     'RSASSA-PKCS1-v1_5',
     cle,
     new TextEncoder().encode(contenuJwt),
   )
 
-  const jwt = `${contenuJwt}.${btoa(
-    String.fromCharCode(...new Uint8Array(signature))
-  )}`
+  // ← URL-safe Base64 pour la signature
+  const signature = btoa(
+    String.fromCharCode(...new Uint8Array(signatureBuffer))
+  ).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '')
 
+  const jwt = `${contenuJwt}.${signature}`
+
+  // Échange JWT → access token
   const reponse = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -57,6 +75,13 @@ async function obtenirAccessTokenGoogle(): Promise<string> {
   })
 
   const data = await reponse.json()
+
+  if (!data.access_token) {
+    console.error('❌ Échec OAuth :', JSON.stringify(data))
+    throw new Error(`OAuth failed: ${data.error_description ?? data.error}`)
+  }
+
+  console.log('✅ Access token obtenu')
   return data.access_token
 }
 
@@ -97,14 +122,11 @@ serve(async (req: Request) => {
     const body = await req.json()
 
     // ── Détection du format ──────────────────────────────────
-    // Format Webhook Supabase : { type, table, record, old_record }
-    // Format appel direct     : { cible_id, titre, corps, type, route }
     let cible_id: string
     let titre: string
     let corps: string
     let type: string
     let route: string
-    // ← Payload FCM data — construit ici dans le handler
     const payloadData: Record<string, string> = {}
 
     if (body.record) {
@@ -134,12 +156,10 @@ serve(async (req: Request) => {
       )
     }
 
-    // ← Construire le payloadData APRÈS validation
     payloadData['type']     = type
     payloadData['cible_id'] = cible_id
     payloadData['route']    = route
 
-    // Pour les messages — ajouter conversation_id et expéditeur
     if (type === 'message' && body.conversation_id) {
       payloadData['conversation_id'] = body.conversation_id
       payloadData['expediteur_nom']  = body.expediteur_nom ?? ''
@@ -151,25 +171,28 @@ serve(async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     )
 
-    // ① Récupérer les abonnés de la cible
-    const { data: abonnes, error: erreurAbonnes } = await supabase
-      .from('suivis')
-      .select('abonne_id')
-      .eq('cible_id', cible_id)
-
-    if (erreurAbonnes) throw erreurAbonnes
-
-    // Pour les messages directs : destinataire unique (pas via suivis)
     let idsDestinataires: string[] = []
 
+    // 🎯 CORRECTION CRITIQUE : Tri des destinataires sans planter sur 'suivis'
     if (type === 'message' && body.destinataire_id) {
-      // ← Message direct → 1 seul destinataire
+      // ← Cas A : Message direct (On prend l'ID fourni directement)
       idsDestinataires = [body.destinataire_id]
-    } else if (abonnes && abonnes.length > 0) {
-      // ← Document/annonce → tous les abonnés
-      idsDestinataires = abonnes.map(
-        (a: { abonne_id: string }) => a.abonne_id
-      )
+    } else {
+      // ← Cas B : Document / Annonce globale
+      // N'ayant pas de table 'suivis', on bascule sur une diffusion à TOUT LE MONDE
+      console.log("📢 Mode Document : Récupération de tous les profils de l'application...")
+      const { data: profs, error: erreurProfs } = await supabase
+        .from('profiles')
+        .select('id')
+
+      if (erreurProfs) throw erreurProfs
+
+      if (profs) {
+        // On retient tout le monde sauf l'auteur du document lui-même
+        idsDestinataires = profs
+          .map((p: { id: string }) => p.id)
+          .filter((id: string) => id !== cible_id)
+      }
     }
 
     if (idsDestinataires.length === 0) {
@@ -179,7 +202,7 @@ serve(async (req: Request) => {
       )
     }
 
-    console.log(`📢 ${idsDestinataires.length} destinataire(s)`)
+    console.log(`📢 ${idsDestinataires.length} destinataire(s) identifié(s)`)
 
     // ② Récupérer les tokens FCM actifs
     const { data: tokens, error: erreurTokens } = await supabase
@@ -196,7 +219,7 @@ serve(async (req: Request) => {
       )
     }
 
-    console.log(`🔑 ${tokens.length} tokens à notifier`)
+    console.log(`🔑 ${tokens.length} tokens valides à notifier`)
 
     // ③ Access token Google
     const accessToken = await obtenirAccessTokenGoogle()
@@ -213,7 +236,7 @@ serve(async (req: Request) => {
         envoyerFcm(accessToken, projetId, {
           token: t.fcm_token,
           notification: { title: titre, body: corps },
-          data: payloadData, // ← payloadData correctement construit
+          data: payloadData,
           android: { priority: 'high' },
           apns: { payload: { aps: { sound: 'default' } } },
         })
@@ -225,7 +248,7 @@ serve(async (req: Request) => {
       })
     }
 
-    // ⑤ Désactiver les tokens invalides
+    // ⑤ Désactiver les tokens invalides (nettoyage automatique)
     const tokensEchoues = resultats
       .filter((r) => !r.succes)
       .map((r) => r.token)
@@ -235,11 +258,11 @@ serve(async (req: Request) => {
         .from('user_tokens')
         .update({ actif: false })
         .in('fcm_token', tokensEchoues)
-      console.log(`🗑️ ${tokensEchoues.length} tokens désactivés`)
+      console.log(`🗑️ ${tokensEchoues.length} tokens obsolètes désactivés`)
     }
 
     const nbSucces = resultats.filter((r) => r.succes).length
-    console.log(`✅ ${nbSucces}/${tokens.length} notifications envoyées`)
+    console.log(`✅ ${nbSucces}/${tokens.length} notifications envoyées avec succès`)
 
     return new Response(
       JSON.stringify({
@@ -258,12 +281,19 @@ serve(async (req: Request) => {
   }
 })
 
-// ─── Helper PEM → ArrayBuffer ─────────────────────────────────
+// ─── Helper PEM → ArrayBuffer (Version Blindée) ─────────────────
 function _pemVersArrayBuffer(pem: string): ArrayBuffer {
-  const base64 = pem
-    .replace('-----BEGIN PRIVATE KEY-----', '')
-    .replace('-----END PRIVATE KEY-----', '')
+  // Extraire uniquement le contenu Base64 entre les marqueurs
+  const lignes = pem.split('\n')
+  const base64 = lignes
+    .filter(l =>
+      !l.includes('-----BEGIN') &&
+      !l.includes('-----END') &&
+      l.trim().length > 0
+    )
+    .join('')
     .replace(/\s/g, '')
+
   const binaire = atob(base64)
   const buffer = new Uint8Array(binaire.length)
   for (let i = 0; i < binaire.length; i++) {

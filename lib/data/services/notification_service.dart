@@ -30,27 +30,35 @@ class NotificationService {
   // Canal messages — son + vibration forte
   static const AndroidNotificationChannel _canalMessages =
       AndroidNotificationChannel(
-    'kademi_messages',
-    'Messages Kademi',
-    description: 'Notifications de nouveaux messages',
-    importance: Importance.high,
-    playSound: true,
-    enableVibration: true,
-  );
+        'kademi_messages',
+        'Messages Kademi',
+        description: 'Notifications de nouveaux messages',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      );
 
   // Canal documents/annonces — discret
   static const AndroidNotificationChannel _canalDocuments =
       AndroidNotificationChannel(
-    'kademi_documents',
-    'Documents & Annonces Kademi',
-    description: 'Notifications de nouveaux documents et annonces',
-    importance: Importance.defaultImportance,
-    playSound: true,
-    enableVibration: false,
-  );
+        'kademi_documents',
+        'Documents & Annonces Kademi',
+        description: 'Notifications de nouveaux documents et annonces',
+        importance: Importance.defaultImportance,
+        playSound: true,
+        enableVibration: false,
+      );
 
   // ── INITIALISATION PRINCIPALE ────────────────────────────
   Future<void> initialiser() async {
+    // ← Sur Web : FCM limité, local notifications non supporté
+    if (kIsWeb) {
+      debugPrint('📱 Web — notifications limitées');
+      await _demanderPermissions();
+      await _synchroniserTokenWeb();
+      return;
+    }
+
     FirebaseMessaging.onBackgroundMessage(_handlerBackground);
 
     await _initialiserCanauxAndroid();
@@ -62,20 +70,33 @@ class NotificationService {
     await _ecouterTerminated();
   }
 
+  // Token Web (différent du token mobile)
+  Future<void> _synchroniserTokenWeb() async {
+    try {
+      // Sur Web, FCM utilise VAPID key
+      final token = await _fcm.getToken(
+        vapidKey: 'VOTRE_VAPID_KEY', // ← depuis Firebase Console
+      );
+      debugPrint('🌐 Web FCM Token : $token');
+    } catch (e) {
+      debugPrint('Token Web non disponible : $e');
+    }
+  }
+
   // ── CANAUX ANDROID ───────────────────────────────────────
   Future<void> _initialiserCanauxAndroid() async {
     final plugin = _localNotif
-        .resolvePlatformSpecificImplementation
-            <AndroidFlutterLocalNotificationsPlugin>();
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
 
     await plugin?.createNotificationChannel(_canalMessages);
     await plugin?.createNotificationChannel(_canalDocuments);
   }
 
-  // ── NOTIFICATIONS LOCALES ────────────────────────────────
+  // ── NOTIFICATIONS LOCALES ────────────────────────────────────
   Future<void> _initialiserNotificationsLocales() async {
-    const initAndroid =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const initAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
     const initIos = DarwinInitializationSettings(
       requestAlertPermission: false,
       requestBadgePermission: false,
@@ -83,7 +104,7 @@ class NotificationService {
     );
 
     await _localNotif.initialize(
-      settings:  const InitializationSettings(
+      settings: const InitializationSettings(
         android: initAndroid,
         iOS: initIos,
       ),
@@ -92,7 +113,6 @@ class NotificationService {
       },
     );
 
-    // iOS — on gère l'affichage nous-mêmes en foreground
     await _fcm.setForegroundNotificationPresentationOptions(
       alert: false,
       badge: true,
@@ -108,9 +128,15 @@ class NotificationService {
       sound: true,
       provisional: false,
     );
-    debugPrint(
-      '🔔 Permission notifications : ${settings.authorizationStatus}',
-    );
+    debugPrint('🔔 Permission notifications : ${settings.authorizationStatus}');
+
+    // Si l'utilisateur est déjà connecté au démarrage (session persistante)
+    final user = _supabase.auth.currentUser;
+    if (user != null &&
+        settings.authorizationStatus == AuthorizationStatus.authorized) {
+      // On appelle ta méthode propre !
+      await synchroniserToken(user.id);
+    }
   }
 
   // ════════════════════════════════════════════════════════
@@ -128,43 +154,30 @@ class NotificationService {
         _gererNotificationMessage(message, convId);
       } else {
         // Document, annonce, follow → toujours afficher
-        _afficherNotificationLocale(
-          message,
-          canal: _canalDocuments,
-        );
+        _afficherNotificationLocale(message, canal: _canalDocuments);
       }
     });
   }
 
   /// Décide d'afficher ou non selon la conversation ouverte
-  void _gererNotificationMessage(
-    RemoteMessage message,
-    String convId,
-  ) {
+  void _gererNotificationMessage(RemoteMessage message, String convId) {
     // Cas B — utilisateur déjà dans cette conversation
     // → PAS de notification, le Realtime affiche le message
     if (NavigationState.instance.estDansConversation(convId)) {
-      debugPrint(
-        '🔕 Conversation ouverte — notification supprimée',
-      );
+      debugPrint('🔕 Conversation ouverte — notification supprimée');
       return;
     }
 
     // Cas A — utilisateur ailleurs dans l'app
     // → Notification locale discrète
     debugPrint('🔔 Autre écran — notification affichée');
-    _afficherNotificationLocale(
-      message,
-      canal: _canalMessages,
-    );
+    _afficherNotificationLocale(message, canal: _canalMessages);
   }
 
   // ── BACKGROUND ───────────────────────────────────────────
   void _ecouterBackground() {
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      debugPrint(
-        '📬 [Background tapé] ${message.notification?.title}',
-      );
+      debugPrint('📬 [Background tapé] ${message.notification?.title}');
       _traiterPayload(message.data['route']);
     });
   }
@@ -173,15 +186,13 @@ class NotificationService {
   Future<void> _ecouterTerminated() async {
     final message = await _fcm.getInitialMessage();
     if (message != null) {
-      debugPrint(
-        '📬 [Terminated tapé] ${message.notification?.title}',
-      );
+      debugPrint('📬 [Terminated tapé] ${message.notification?.title}');
       await Future.delayed(const Duration(milliseconds: 500));
       _traiterPayload(message.data['route']);
     }
   }
 
-  // ── AFFICHER UNE NOTIFICATION LOCALE ────────────────────
+  // ── AFFICHER UNE NOTIFICATION LOCALE ────────────────────────
   Future<void> _afficherNotificationLocale(
     RemoteMessage message, {
     required AndroidNotificationChannel canal,
@@ -190,13 +201,11 @@ class NotificationService {
     if (notif == null) return;
 
     final convId = message.data['conversation_id'] as String?;
-    final expediteurNom =
-        message.data['expediteur_nom'] as String? ?? '';
+    final expediteurNom = message.data['expediteur_nom'] as String? ?? '';
 
     await _localNotif.show(
-      // Même convId → même ID → remplace la notif précédente
-      id:  convId?.hashCode ?? message.hashCode,
-      title:  notif.title,
+      id: convId?.hashCode ?? message.hashCode,
+      title: notif.title,
       body: notif.body,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
@@ -207,7 +216,6 @@ class NotificationService {
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
           color: const Color(0xFF012169),
-          // Regrouper les notifs de la même conversation
           groupKey: convId != null ? 'conv_$convId' : null,
           styleInformation: BigTextStyleInformation(
             notif.body ?? '',
@@ -237,21 +245,28 @@ class NotificationService {
       final appareilId = await _obtenirAppareilId();
       final plateforme = _obtenirPlateforme();
 
-      await _supabase.from('user_tokens').upsert(
-        {
-          'user_id': userId,
-          'fcm_token': token,
-          'plateforme': plateforme,
-          'appareil_id': appareilId,
-          'actif': true,
-          'updated_at': DateTime.now().toIso8601String(),
-        },
-        onConflict: 'appareil_id',
-      );
+      await _supabase.from('user_tokens').upsert({
+        'user_id': userId,
+        'fcm_token': token,
+        'plateforme': plateforme,
+        'appareil_id': appareilId,
+        'actif': true,
+        'updated_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'appareil_id');
 
       debugPrint('✅ Token synchronisé pour $userId');
 
-      _fcm.onTokenRefresh.listen((_) => synchroniserToken(userId));
+      _fcm.onTokenRefresh.listen((nouveauToken) async {
+        final appareilId = await _obtenirAppareilId();
+        await _supabase.from('user_tokens').upsert({
+          'user_id': userId,
+          'fcm_token': nouveauToken,
+          'plateforme': _obtenirPlateforme(),
+          'appareil_id': appareilId,
+          'actif': true,
+          'updated_at': DateTime.now().toIso8601String(),
+        }, onConflict: 'appareil_id');
+      });
     } catch (e) {
       debugPrint('Erreur synchronisation token : $e');
     }

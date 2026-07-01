@@ -1,7 +1,9 @@
 // lib/views/auth/login_screen.dart
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
+import 'package:kademi_app/data/services/notification_service.dart';
 import 'package:kademi_app/views/home/home_screen.dart';
 import 'package:kademi_app/views/authenfication/signIn_screen.dart';
 import 'package:kademi_app/views/widgets-reutile/show_error.dart';
@@ -37,11 +39,11 @@ class _LoginScreenState extends State<LoginScreen> {
         emailController.text.trim(),
         passwordController.text.trim(),
       );
-
-      // ✅ addPostFrameCallback : attend la fin de tous les rebuilds
-      // ✅ pushAndRemoveUntil : supprime TOUTES les routes précédentes
-      //    (EcranDeBienvenu, onboarding, login...) — plus aucun
-      //    widget stale ne reste monté pour écouter AuthProvider
+      // 🎯Récupération et synchronisation du token après connexion réussie
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user != null) {
+        await NotificationService.instance.synchroniserToken(user.id);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         Navigator.of(context).pushAndRemoveUntil(

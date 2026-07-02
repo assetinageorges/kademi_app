@@ -71,7 +71,7 @@ class DocumentProvider extends ChangeNotifier {
           '${utilisateur.niveau}_${utilisateur.domaine}_${utilisateur.university}'
               .toUpperCase()
               .replaceAll(' ', '_');
-       debugPrint('👤 targetPath étudiant : $targetPath');
+      debugPrint('👤 targetPath étudiant : $targetPath');
       _documents = await _service.chargerDocuments(targetPath);
 
       // Vérification cache local Mobile uniquement
@@ -87,7 +87,6 @@ class DocumentProvider extends ChangeNotifier {
       _chargement = false;
       notifyListeners();
     }
-    
   }
 
   Future<void> rafraichir(UserModel utilisateur) async {
@@ -135,6 +134,14 @@ class DocumentProvider extends ChangeNotifier {
         tailleOctets: bytes.length,
       );
 
+      _progressionUpload = 0.9;
+      notifyListeners();
+      //  notification après upload réussi (non bloquant)
+      _notifierNouveauDocument(
+        auteurId: utilisateur.id,
+        auteurNom: utilisateur.name,
+        titreDocument: titre,
+      );
       _progressionUpload = 1.0;
       notifyListeners();
 
@@ -155,6 +162,29 @@ class DocumentProvider extends ChangeNotifier {
     _enTraindUploader = false;
     _progressionUpload = 0.0;
     // Note : pas de notifyListeners() ici — appelé juste après charger()
+  }
+
+  Future<void> _notifierNouveauDocument({
+    required String auteurId,
+    required String auteurNom,
+    required String titreDocument,
+  }) async {
+    try {
+      await Supabase.instance.client.functions.invoke(
+        'envoyer-notification',
+        body: {
+          'record': {
+            'auteur_id': auteurId,
+            'auteur_nom': auteurNom,
+            'titre': titreDocument,
+          },
+        },
+      );
+      debugPrint('✅ Notification document envoyée');
+    } catch (e) {
+      // Non bloquant — l'upload a réussi même si la notif échoue
+      debugPrint('⚠️ Notification document non envoyée : $e');
+    }
   }
 
   // ═══════════════════════════════════════════════════════════

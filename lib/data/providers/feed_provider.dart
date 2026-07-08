@@ -65,6 +65,27 @@ class FeedProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> chargerPostsUtilisateur(String userId) async {
+    try {
+      final data = await Supabase.instance.client
+          .from('posts')
+          .select()
+          .eq('auteur_id', userId)
+          .order('created_at', ascending: false);
+
+      // Fusionner avec les posts existants sans doublon
+      final nouveaux = (data as List)
+          .map((e) => PostModel.depuisMap(e))
+          .where((p) => !_posts.any((ex) => ex.id == p.id))
+          .toList();
+
+      _posts = [..._posts, ...nouveaux];
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Erreur chargerPostsUtilisateur : $e');
+    }
+  }
+
   // ── ANNONCES ────────────────────────────────────────────
   Future<void> _chargerAnnonces(UserModel utilisateur) async {
     _chargementAnnonces = true;

@@ -1,8 +1,15 @@
 // views/widgets-reutile/post_card.dart
 import 'package:flutter/material.dart';
+
+import 'package:kademi_app/views/profile/profile_screen.dart';
+import 'package:kademi_app/views/widgets-reutile/bouton_suivre.dart';
+
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/modeles/post_model.dart';
 import 'package:kademi_app/data/modeles/user_model.dart';
+import 'package:provider/provider.dart';
+import 'package:kademi_app/data/providers/auth_provider.dart';
+import 'package:kademi_app/data/providers/suivi_provider.dart';
 import 'widgets/post_avatar.dart';
 import 'widgets/post_badge_role.dart';
 import 'widgets/post_action_bar.dart';
@@ -33,8 +40,7 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
-    final bool texteLong =
-        widget.post.contenu.length > _limiteCaracteres;
+    final bool texteLong = widget.post.contenu.length > _limiteCaracteres;
 
     return Container(
       decoration: BoxDecoration(
@@ -116,40 +122,65 @@ class _PostCardState extends State<PostCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Ligne nom + badge rôle
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        widget.post.auteurNom,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: KademiColors.textePrincipal,
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ProfileScreen(
+                        utilisateur: UserModel(
+                          id: widget.post.auteurId,
+                          name: widget.post.auteurNom,
+                          photoUrl: widget.post.auteurPhotoUrl,
+                          email: '',
+                          university: '',
+                          domaine: '',
+                          departement: '',
+                          role: RoleUtilisateur.values.firstWhere(
+                            (e) => e.name == widget.post.roleAuteur,
+                            orElse: () => RoleUtilisateur.etudiant,
+                          ),
                         ),
                       ),
                     ),
-                    if (widget.roleAuteur != RoleUtilisateur.etudiant) ...[
-                      const SizedBox(width: 6),
-                      PostBadgeRole(role: widget.roleAuteur),
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.post.auteurNom,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: KademiColors.textePrincipal,
+                          ),
+                        ),
+                      ),
+
+                      if (widget.roleAuteur != RoleUtilisateur.etudiant) ...[
+                        const SizedBox(width: 6),
+                        PostBadgeRole(role: widget.roleAuteur),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                // Heure relative
-                Text(
-                  _formatTemps(widget.post.createdAt),
-                  style: const TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 11,
-                    color: KademiColors.texteSecondaire,
                   ),
                 ),
               ],
             ),
           ),
-
+          const SizedBox(width: 10),
+          // Bouton suivre (si ce n'est pas l'utilisateur connecté)
+          Consumer2<AuthProvider, SuiviProvider>(
+            builder: (_, auth, suivi, __) {
+              final monId = auth.currentUser?.id ?? '';
+              if (widget.post.auteurId == monId) return const SizedBox.shrink();
+              return BoutonSuivre(
+                cibleId: widget.post.auteurId,
+                compact: true, // ← juste l'icône
+              );
+            },
+          ),
+          SizedBox(width: 4),
           // Menu contextuel
           _MenuBtn(post: widget.post),
         ],
@@ -164,8 +195,7 @@ class _PostCardState extends State<PostCard> {
       child: Row(
         children: [
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
               color: KademiColors.bleuProfond.withOpacity(0.07),
               borderRadius: BorderRadius.circular(20),
@@ -190,6 +220,17 @@ class _PostCardState extends State<PostCard> {
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: KademiColors.bleuProfond,
+                  ),
+                ),
+
+                const SizedBox(width: 4),
+                // Heure relative
+                Text(
+                  _formatTemps(widget.post.createdAt),
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 8,
+                    color: KademiColors.texteSecondaire,
                   ),
                 ),
               ],
@@ -223,8 +264,7 @@ class _PostCardState extends State<PostCard> {
           if (texteLong) ...[
             const SizedBox(height: 4),
             GestureDetector(
-              onTap: () =>
-                  setState(() => _texteExpande = !_texteExpande),
+              onTap: () => setState(() => _texteExpande = !_texteExpande),
               child: Text(
                 _texteExpande ? 'Voir moins' : 'Voir plus',
                 style: const TextStyle(
@@ -265,7 +305,7 @@ class _PostCardState extends State<PostCard> {
                 child: CircularProgressIndicator(
                   value: loadingProgress.expectedTotalBytes != null
                       ? loadingProgress.cumulativeBytesLoaded /
-                          loadingProgress.expectedTotalBytes!
+                            loadingProgress.expectedTotalBytes!
                       : null,
                   color: KademiColors.bleuProfond,
                   strokeWidth: 2,
@@ -327,8 +367,16 @@ class _MenuBtn extends StatelessWidget {
       offset: const Offset(0, 8),
       itemBuilder: (_) => [
         _menuItem('Signaler', Icons.flag_outlined, KademiColors.erreur),
-        _menuItem('Copier le texte', Icons.copy_outlined, KademiColors.textePrincipal),
-        _menuItem('Partager', Icons.share_outlined, KademiColors.textePrincipal),
+        _menuItem(
+          'Copier le texte',
+          Icons.copy_outlined,
+          KademiColors.textePrincipal,
+        ),
+        _menuItem(
+          'Partager',
+          Icons.share_outlined,
+          KademiColors.textePrincipal,
+        ),
       ],
       onSelected: (val) {
         // TODO: gérer les actions menu

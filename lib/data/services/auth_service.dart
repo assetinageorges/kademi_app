@@ -91,6 +91,7 @@ class AuthService {
     String uid, {
     String? niveau,
     String? photoUrl,
+    String? couvertureUrl,
     String? universite,
     String? domaine,
     String? departement,
@@ -100,6 +101,7 @@ class AuthService {
 
     if (niveau != null)      miseAJour['niveau']      = niveau;
     if (photoUrl != null)    miseAJour['photo_url']   = photoUrl;
+    if (couvertureUrl != null) miseAJour['couverture_url'] = couvertureUrl;
     if (universite != null)  miseAJour['university']  = universite;
     if (domaine != null)     miseAJour['domaine']     = domaine;
     if (departement != null) miseAJour['departement'] = departement;

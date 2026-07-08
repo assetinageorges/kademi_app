@@ -4,6 +4,7 @@ import 'package:kademi_app/core/constants/appli_couleurs.dart';
 import 'package:kademi_app/data/modeles/user_model.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
+import '../../widgets-reutile/bouton_suivre.dart';
 
 /// Bloc supérieur du profil :
 /// couverture dégradée → avatar chevauchant → nom + badge rôle
@@ -127,6 +128,25 @@ class ProfileHeader extends StatelessWidget {
                     },
                     plein: false,
                   ),
+                  const SizedBox(width: 10),
+                  Consumer<AuthProvider>(
+                    builder: (context, auth, _) {
+                      // N'afficher le bouton Suivre que sur un profil autre que le mien
+                      if (auth.currentUser?.id == user.id) {
+                        // Mon profil → bouton Modifier
+                        return _ActionButton(
+                          label: 'Modifier le profil',
+                          icon: Icons.edit_outlined,
+                          onTap: () {
+                            // TODO : ouvrir page édition profil
+                          },
+                        );
+                      }
+                      // Profil d'un autre → bouton Suivre
+                      return BoutonSuivre(cibleId: user.id, compact: true);
+                    },
+                  ),
+
                   const SizedBox(width: 10),
 
                   // Bouton paramètres carré

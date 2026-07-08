@@ -7,6 +7,7 @@ class UserModel {
   final String name;
   final String email;
   final String? photoUrl;
+  final String? couvertureUrl;
   final String university;
   final String domaine;
   final String departement;
@@ -19,6 +20,7 @@ class UserModel {
     required this.name,
     required this.email,
     this.photoUrl,
+    this.couvertureUrl,
     required this.university,
     required this.domaine,
     required this.departement,
@@ -33,6 +35,7 @@ class UserModel {
     String? email,
     String? niveau,
     String? photoUrl,
+    String? couvertureUrl,
     String? university,
     String? domaine,
     String? departement,
@@ -45,6 +48,7 @@ class UserModel {
       email: email ?? this.email,
       niveau: niveau ?? this.niveau,
       photoUrl: photoUrl ?? this.photoUrl,
+      couvertureUrl: couvertureUrl ?? this.couvertureUrl,
       university: university ?? this.university,
       domaine: domaine ?? this.domaine,
       departement: departement ?? this.departement,
@@ -60,6 +64,7 @@ class UserModel {
       name: map['name'] ?? '',
       email: map['email'] ?? '',
       photoUrl: map['photo_url'],              // ✅ snake_case
+      couvertureUrl: map['couverture_url'],    // ✅ snake_case
       university: map['university'] ?? '',
       domaine: map['domaine'] ?? '',
       departement: map['departement'] ?? '',
@@ -79,6 +84,7 @@ class UserModel {
       'name': name,
       'email': email,
       'photo_url': photoUrl,                  // ✅ snake_case
+      'couverture_url': couvertureUrl,        // ✅ snake_case
       'university': university,
       'domaine': domaine,
       'departement': departement,

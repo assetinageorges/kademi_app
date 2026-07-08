@@ -822,7 +822,7 @@ class _HomeScreenState extends State<HomeScreen>
 }
 
 // ════════════════════════════════════════════════════════════
-// WIDGETS SECONDAIRES EXTRAITS
+// WIDGETS SECONDAIRES 
 // ════════════════════════════════════════════════════════════
 
 /// Bouton icône dans l'AppBar — style carré arrondi avec badge

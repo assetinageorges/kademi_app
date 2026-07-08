@@ -1,16 +1,28 @@
 // lib/data/providers/auth_provider.dart
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/user_model.dart';
+
+import 'package:kademi_app/data/providers/suivi_provider.dart';
+
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   final AuthService _authService = AuthService();
   final SupabaseClient _supabase = Supabase.instance.client;
+
+  SuiviProvider? _suiviProvider;
+
+  // déclenche le cache si l'utilisateur est déjà présent
+  void injecterSuiviProvider(SuiviProvider suiviProvider) {
+    _suiviProvider = suiviProvider;
+    if (_currentUser != null) {
+      _suiviProvider?.initialiserCache();
+    }
+  }
 
   UserModel? _currentUser;
   bool _isLoading = false;
@@ -48,13 +60,18 @@ class AuthProvider extends ChangeNotifier {
     // ✅ addPostFrameCallback : notifyListeners() ne sera appelé
     // qu'après que le premier frame soit entièrement construit.
     // Évite le crash "dirty widget in wrong build scope" au démarrage.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       _currentUser = profil ?? _userDepuisSession(sessionUser);
       _estHorsLigne = profil == null;
       _erreurReseau = profil == null
           ? 'Mode hors ligne — certaines données peuvent être incomplètes.'
           : null;
       notifyListeners();
+
+      //Initialiser le cache ici si le SuiviProvider est déjà injecté
+      if (_currentUser != null && !_estHorsLigne) {
+        await _suiviProvider?.initialiserCache();
+      }
     });
   }
 
@@ -71,6 +88,7 @@ class AuthProvider extends ChangeNotifier {
             ? 'Connecté, mais profil non chargé (hors ligne).'
             : null;
         await NotificationService.instance.synchroniserToken(user.id);
+        await _suiviProvider?.initialiserCache();
         notifyListeners();
       }
     } catch (e) {
@@ -107,6 +125,7 @@ class AuthProvider extends ChangeNotifier {
       if (user != null) {
         _currentUser = await _authService.obtenirProfil(user.id);
         await NotificationService.instance.synchroniserToken(user.id);
+        await _suiviProvider?.initialiserCache();
         notifyListeners();
       } else {
         throw Exception("L'inscription a échoué.");
@@ -131,6 +150,60 @@ class AuthProvider extends ChangeNotifier {
       _currentUser = _currentUser!.copyWith(niveau: niveauChoisi);
       notifyListeners();
     } catch (e) {
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // ── PHOTO DE COUVERTURE ──────────────────────────────────
+  Future<void> updateCoverPhoto() async {
+    if (kIsWeb) {
+      debugPrint('Upload photo non supporté sur web pour le moment.');
+      return;
+    }
+
+    final picker = ImagePicker();
+    final XFile? fichier = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 70,
+      maxWidth: 1200, // couverture = plus large que l'avatar
+      maxHeight: 675, // ratio 16:9 approximatif
+    );
+
+    if (fichier == null || _currentUser == null) return;
+
+    _setLoading(true);
+    try {
+      final String nomFichier = '${_currentUser!.id}/cover_picture.jpg';
+
+      final bytes = await fichier.readAsBytes();
+      await _supabase.storage
+          .from('covers') // ⚠️ nouveau bucket à créer
+          .uploadBinary(
+            nomFichier,
+            bytes,
+            fileOptions: const FileOptions(
+              upsert: true,
+              contentType: 'image/jpeg',
+            ),
+          );
+
+      final String nouvelleUrl = _supabase.storage
+          .from('covers')
+          .getPublicUrl(nomFichier);
+
+      await _authService.mettreAJourProfil(
+        _currentUser!.id,
+        couvertureUrl: nouvelleUrl,
+      );
+
+      _currentUser = _currentUser!.copyWith(couvertureUrl: nouvelleUrl);
+      notifyListeners();
+    } on AuthRetryableFetchException {
+      throw Exception('Pas de connexion. Couverture non sauvegardée.');
+    } catch (e) {
+      debugPrint('Erreur upload couverture : $e');
       rethrow;
     } finally {
       _setLoading(false);
@@ -203,6 +276,7 @@ class AuthProvider extends ChangeNotifier {
         _currentUser = profil;
         _estHorsLigne = false;
         _erreurReseau = null;
+        await _suiviProvider?.initialiserCache();
         notifyListeners();
       }
     } catch (_) {
@@ -214,6 +288,7 @@ class AuthProvider extends ChangeNotifier {
 
   // ── DÉCONNEXION ──────────────────────────────────────────
   Future<void> logout() async {
+    _suiviProvider?.reinitialiser();
     await NotificationService.instance.desactiverToken();
     await _authService.seDeconnecter();
     _currentUser = null;
@@ -223,6 +298,7 @@ class AuthProvider extends ChangeNotifier {
     _selectedRole = RoleUtilisateur.etudiant;
     _estHorsLigne = false;
     _erreurReseau = null;
+    await _suiviProvider?.initialiserCache();
     notifyListeners();
   }
 

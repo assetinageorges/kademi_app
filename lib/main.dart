@@ -14,6 +14,7 @@ import 'data/providers/document_provider.dart';
 import 'data/providers/campus_provider.dart';
 import 'data/providers/message_provider.dart';
 import 'data/providers/suivi_provider.dart';
+import 'data/providers/commentaire_post_provider.dart';
 
 import 'package:kademi_app/views/authenfication/login_screen.dart';
 import 'package:kademi_app/views/authenfication/role_utilisteurScreen.dart';
@@ -24,14 +25,17 @@ import 'views/onboarding/onboarding.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Supabase.initialize(
-    url: const String.fromEnvironment('SUPABASE_URL',
-        defaultValue: 'https://fhuzreagkpdiwjnhvasm.supabase.co'),
-    anonKey: const String.fromEnvironment('SUPABASE_ANON_KEY',
-        defaultValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc'),
+    url: const String.fromEnvironment(
+      'SUPABASE_URL',
+      defaultValue: 'https://fhuzreagkpdiwjnhvasm.supabase.co',
+    ),
+    anonKey: const String.fromEnvironment(
+      'SUPABASE_ANON_KEY',
+      defaultValue:
+          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc',
+    ),
   );
   await NotificationService.instance.initialiser();
 
@@ -53,7 +57,7 @@ void main() async {
         ChangeNotifierProvider(create: (_) => CampusProvider()),
         ChangeNotifierProvider(create: (_) => MessageProvider()),
         ChangeNotifierProvider(create: (_) => suiviProvider),
-        // CampusProvider et ChatProvider à ajouter ici
+        ChangeNotifierProvider(create: (_) => CommentairePostProvider()),
       ],
       child: KademiApp(theme: theme),
     ),
@@ -74,10 +78,10 @@ class KademiApp extends StatelessWidget {
       home: const _AuthGate(),
       routes: {
         "/onboarding": (context) => const EcranDeBienvenu(),
-        "/welcome":    (context) => const WelcomeScreen(),
-        "/role":       (context) => const RoleUtilisteurscreen(),
-        "/login":      (context) => const LoginScreen(),
-        "/home":       (context) => const HomeScreen(),
+        "/welcome": (context) => const WelcomeScreen(),
+        "/role": (context) => const RoleUtilisteurscreen(),
+        "/login": (context) => const LoginScreen(),
+        "/home": (context) => const HomeScreen(),
       },
     );
   }

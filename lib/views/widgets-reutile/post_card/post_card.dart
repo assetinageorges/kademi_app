@@ -86,11 +86,13 @@ class _PostCardState extends State<PostCard> {
             likesCount: widget.post.likesCount,
             commentairesCount: widget.post.commentairesCount,
             estAime: _aime,
+            postId: widget.post.id,
+            postAuteurId: widget.post.auteurId,
             estSauvegarde: _sauvegarde,
-            onLike: () {
-              setState(() => _aime = !_aime);
-              widget.onLike();
-            },
+              onLike: () {
+                setState(() => _aime = !_aime);
+                widget.onLike();
+              },
             onComment: () {},
             onShare: () {},
             onSave: () => setState(() => _sauvegarde = !_sauvegarde),

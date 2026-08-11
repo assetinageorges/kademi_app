@@ -1,6 +1,7 @@
 // main.dart
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart'; // ← kIsWeb
 import 'package:flutter/services.dart';
 import 'package:json_theme/json_theme.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -37,7 +38,10 @@ void main() async {
           'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc',
     ),
   );
-  await NotificationService.instance.initialiser();
+
+  if (!kIsWeb) {
+    await NotificationService.instance.initialiser();
+  }
 
   final authProvider = AuthProvider();
   final suiviProvider = SuiviProvider();

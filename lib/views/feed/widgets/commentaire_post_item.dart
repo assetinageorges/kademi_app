@@ -80,7 +80,7 @@ class CommentairePostItem extends StatelessWidget {
 
                             // Reply preview
                             if (commentaire.aReply &&
-                                commentaire.replyContenu != null) ...[
+                                commentaire.replyContenu != null) ...[    
                               const SizedBox(height: 6),
                               _ReplyPreviewItem(
                                 auteurNom: commentaire.replyAuteurNom ?? '',

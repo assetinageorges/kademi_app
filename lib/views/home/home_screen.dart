@@ -168,22 +168,12 @@ class _HomeScreenState extends State<HomeScreen>
                   text: const TextSpan(
                     children: [
                       TextSpan(
-                        text: 'Ka',
+                        text: 'Kademi',
                         style: TextStyle(
                           fontFamily: 'Poppins',
                           fontWeight: FontWeight.w800,
                           fontSize: 24,
                           color: KademiColors.bleuProfond,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      TextSpan(
-                        text: 'demi',
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.w400,
-                          fontSize: 24,
-                          color: KademiColors.bleuCyan,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -236,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen>
                 // ── Notifications ──────────────────────
                 _AppBarIconButton(
                   icon: Icons.notifications_outlined,
-                  badgeCount: 3,
+                  // badgeCount: 3,
                   onTap: () {},
                 ),
               ],
@@ -300,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen>
                 MaterialPageRoute(builder: (_) => const MessagesScreen()),
               );
             },
-            badgeCount: 2,
+            // badgeCount: 2,
           ),
           _NavItem(
             iconInactif: Icons.account_circle_outlined,
@@ -349,9 +339,9 @@ class _HomeScreenState extends State<HomeScreen>
           // SliverToBoxAdapter(child: _buildStoriesSection()),
 
           // ── Filtres chips ──────────────────────────
-          const SliverToBoxAdapter(child: SizedBox(height: 14)),
-          SliverToBoxAdapter(child: _buildFiltreChips()),
-          SliverToBoxAdapter(child: const SizedBox(height: 14)),
+          // const SliverToBoxAdapter(child: SizedBox(height: 14)),
+          // SliverToBoxAdapter(child: _buildFiltreChips()),
+          // SliverToBoxAdapter(child: const SizedBox(height: 14)),
           // ── Feed ───────────────────────────────────
           const SliverToBoxAdapter(child: SizedBox(height: 14)),
           SliverPadding(

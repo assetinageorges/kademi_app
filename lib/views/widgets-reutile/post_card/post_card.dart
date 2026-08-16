@@ -89,10 +89,10 @@ class _PostCardState extends State<PostCard> {
             postId: widget.post.id,
             postAuteurId: widget.post.auteurId,
             estSauvegarde: _sauvegarde,
-              onLike: () {
-                setState(() => _aime = !_aime);
-                widget.onLike();
-              },
+            onLike: () {
+              setState(() => _aime = !_aime);
+              widget.onLike();
+            },
             onComment: () {},
             onShare: () {},
             onSave: () => setState(() => _sauvegarde = !_sauvegarde),
@@ -288,45 +288,47 @@ class _PostCardState extends State<PostCard> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          widget.post.imageUrl!,
-          width: double.infinity,
-          height: 200,
-          fit: BoxFit.cover,
-          // ── Placeholder pendant le chargement ───────
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              height: 200,
+        borderRadius: BorderRadius.circular(2),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 500),
+          child: Image.network(
+            widget.post.imageUrl!,
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+            // ── Placeholder pendant le chargement ───────
+            loadingBuilder: (context, child, loadingProgress) {
+              if (loadingProgress == null) return child;
+              return Container(
+                height: 500,
+                decoration: BoxDecoration(
+                  color: KademiColors.fondChamp,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    value: loadingProgress.expectedTotalBytes != null
+                        ? loadingProgress.cumulativeBytesLoaded /
+                              loadingProgress.expectedTotalBytes!
+                        : null,
+                    color: KademiColors.bleuProfond,
+                    strokeWidth: 2,
+                  ),
+                ),
+              );
+            },
+            // ── État erreur image ────────────────────────
+            errorBuilder: (context, error, stackTrace) => Container(
+              height: 500,
               decoration: BoxDecoration(
                 color: KademiColors.fondChamp,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Center(
-                child: CircularProgressIndicator(
-                  value: loadingProgress.expectedTotalBytes != null
-                      ? loadingProgress.cumulativeBytesLoaded /
-                            loadingProgress.expectedTotalBytes!
-                      : null,
-                  color: KademiColors.bleuProfond,
-                  strokeWidth: 2,
+              child: const Center(
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: KademiColors.bleuMoyen,
+                  size: 32,
                 ),
-              ),
-            );
-          },
-          // ── État erreur image ────────────────────────
-          errorBuilder: (context, error, stackTrace) => Container(
-            height: 120,
-            decoration: BoxDecoration(
-              color: KademiColors.fondChamp,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.broken_image_outlined,
-                color: KademiColors.bleuMoyen,
-                size: 32,
               ),
             ),
           ),

@@ -11,6 +11,7 @@ import 'widgets/barre_recherche_messages.dart';
 import 'widgets/conversation_tile.dart';
 import 'widgets/messages_etats.dart';
 import 'widgets/nouvelle_conversation_sheet.dart';
+import 'widgets/community_card.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -88,9 +89,15 @@ class _MessagesScreenState extends State<MessagesScreen>
           labelColor: Colors.white,
           unselectedLabelColor: KademiColors.texteSecondaire,
           labelStyle: const TextStyle(
-              fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600),
+            fontFamily: 'Poppins',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
           unselectedLabelStyle: const TextStyle(
-              fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w500),
+            fontFamily: 'Poppins',
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: const [
             Tab(text: 'Communauté'),
             Tab(text: 'Discussions'),
@@ -114,12 +121,15 @@ class _MessagesScreenState extends State<MessagesScreen>
               child: _rechercheActive
                   ? BarreRechercheMessages(
                       ctrl: _searchCtrl,
-                      onChanged: (v) =>
-                          context.read<MessageProvider>().rechercherConversations(v),
+                      onChanged: (v) => context
+                          .read<MessageProvider>()
+                          .rechercherConversations(v),
                       onFermer: () {
                         setState(() => _rechercheActive = false);
                         _searchCtrl.clear();
-                        context.read<MessageProvider>().rechercherConversations('');
+                        context.read<MessageProvider>().rechercherConversations(
+                          '',
+                        );
                       },
                     )
                   : Row(
@@ -133,17 +143,23 @@ class _MessagesScreenState extends State<MessagesScreen>
                               color: KademiColors.fondChamp,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.arrow_back_ios_new_rounded,
-                                size: 18, color: KademiColors.bleuProfond),
+                            child: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: KademiColors.bleuProfond,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Text('Messages',
-                            style: TextStyle(
-                                fontFamily: 'Poppins',
-                                fontWeight: FontWeight.w700,
-                                fontSize: 18,
-                                color: KademiColors.textePrincipal)),
+                        const Text(
+                          'Messages',
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 18,
+                            color: KademiColors.textePrincipal,
+                          ),
+                        ),
                         const Spacer(),
                         GestureDetector(
                           onTap: () => setState(() => _rechercheActive = true),
@@ -154,8 +170,11 @@ class _MessagesScreenState extends State<MessagesScreen>
                               color: KademiColors.fondChamp,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.search_rounded,
-                                size: 20, color: KademiColors.bleuProfond),
+                            child: const Icon(
+                              Icons.search_rounded,
+                              size: 20,
+                              color: KademiColors.bleuProfond,
+                            ),
                           ),
                         ),
                       ],
@@ -181,26 +200,35 @@ class _MessagesScreenState extends State<MessagesScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.wifi_off_rounded,
-                    size: 48, color: KademiColors.bleuMoyen),
+                const Icon(
+                  Icons.wifi_off_rounded,
+                  size: 48,
+                  color: KademiColors.bleuMoyen,
+                ),
                 const SizedBox(height: 12),
-                Text(msgProvider.erreur!,
-                    style: const TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        color: KademiColors.texteSecondaire)),
+                Text(
+                  msgProvider.erreur!,
+                  style: const TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    color: KademiColors.texteSecondaire,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton.icon(
                   onPressed: () => _charger(),
                   icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Réessayer',
-                      style: TextStyle(fontFamily: 'Poppins')),
+                  label: const Text(
+                    'Réessayer',
+                    style: TextStyle(fontFamily: 'Poppins'),
+                  ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: KademiColors.bleuProfond,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
               ],
@@ -211,8 +239,9 @@ class _MessagesScreenState extends State<MessagesScreen>
         // ── Séparation : Communauté (classe + associations) vs Discussions ──
         final toutes = msgProvider.conversations;
         final classes = toutes.where((c) => c.estClasse).toList();
-        final associations =
-            toutes.where((c) => c.estGroupe && !c.estClasse).toList();
+        final associations = toutes
+            .where((c) => c.estGroupe && !c.estClasse)
+            .toList();
         final discussions = toutes.where((c) => c.estDirect).toList();
 
         return TabBarView(
@@ -227,7 +256,11 @@ class _MessagesScreenState extends State<MessagesScreen>
   }
 
   Widget _buildOngletCommunaute(
-      List classes, List associations, dynamic user, dynamic msgProvider) {
+    List classes,
+    List associations,
+    dynamic user,
+    dynamic msgProvider,
+  ) {
     if (classes.isEmpty && associations.isEmpty) {
       return EtatVideConversations(
         icon: Icons.groups_rounded,
@@ -251,11 +284,26 @@ class _MessagesScreenState extends State<MessagesScreen>
               titre: 'Ma classe',
               couleur: Color(0xFFD97706),
             ),
-            ...classes.map((c) => Column(children: [
-                  _tileConversation(c, user),
-                  const Divider(
-                      height: 1, indent: 72, color: KademiColors.separateur),
-                ])),
+            ...classes.map(
+              (c) => Column(
+                children: [
+                  CommunityCard(
+                    conv: c,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ConversationScreen(
+                          conversation: c,
+                          monId: user.id,
+                          monNom: user.name,
+                          monPhoto: user.photoUrl,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
           if (associations.isNotEmpty) ...[
             const EnteteSectionConversations(
@@ -263,11 +311,22 @@ class _MessagesScreenState extends State<MessagesScreen>
               titre: 'Associations & Clubs',
               couleur: Color(0xFF7C3AED),
             ),
-            ...associations.map((c) => Column(children: [
-                  _tileConversation(c, user),
-                  const Divider(
-                      height: 1, indent: 72, color: KademiColors.separateur),
-                ])),
+            ...associations.map(
+              (c) => CommunityCard(
+                conv: c,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ConversationScreen(
+                      conversation: c,
+                      monId: user.id,
+                      monNom: user.name,
+                      monPhoto: user.photoUrl,
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ],
           const SizedBox(height: 80),
         ],
@@ -276,7 +335,10 @@ class _MessagesScreenState extends State<MessagesScreen>
   }
 
   Widget _buildOngletDiscussions(
-      List discussions, dynamic user, dynamic msgProvider) {
+    List discussions,
+    dynamic user,
+    dynamic msgProvider,
+  ) {
     if (discussions.isEmpty) {
       return EtatVideConversations(
         icon: Icons.forum_outlined,
@@ -293,7 +355,10 @@ class _MessagesScreenState extends State<MessagesScreen>
       child: ListView.separated(
         itemCount: discussions.length,
         separatorBuilder: (_, __) => const Divider(
-            height: 1, indent: 72, color: KademiColors.separateur),
+          height: 1,
+          indent: 72,
+          color: KademiColors.separateur,
+        ),
         itemBuilder: (_, i) => _tileConversation(discussions[i], user),
       ),
     );
@@ -326,7 +391,9 @@ class _MessagesScreenState extends State<MessagesScreen>
         return FloatingActionButton(
           backgroundColor: KademiColors.bleuProfond,
           elevation: 4,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           onPressed: () {
             HapticFeedback.lightImpact();
             afficherChoixNouvelleConversation(context, user.id, user.name);

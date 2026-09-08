@@ -45,10 +45,48 @@ class MessageService {
         return conv;
       }).toList();
 
-      // Charger les membres pour chaque conversation
-      // for (final conv in conversations) {
-      //   conv.membres = await _chargerMembres(conv.id);
-      // }
+      // ── Aperçu photos pour le stack d'avatars (groupes/classes) ──
+      // Gratuit : déjà présent dans conversation_membres, aucune requête ajoutée
+      for (final conv in conversations) {
+        if (conv.estGroupe) {
+          conv.membresApercu = conv.membres
+              .map((m) => m.userPhoto)
+              .take(3)
+              .toList();
+        }
+      }
+
+      // ── Rôle universitaire de l'interlocuteur (DM uniquement) ────
+      // 1 seule requête groupée pour toutes les conversations directes
+      final directes = conversations.where((c) => c.estDirect).toList();
+      if (directes.isNotEmpty) {
+        final autreIdParConv = <String, String>{};
+        for (final conv in directes) {
+          final autre = conv.membres.firstWhere(
+            (m) => m.userId != userId,
+            orElse: () =>
+                MembreModel(conversationId: conv.id, userId: '', userNom: ''),
+          );
+          if (autre.userId.isNotEmpty) autreIdParConv[conv.id] = autre.userId;
+        }
+        if (autreIdParConv.isNotEmpty) {
+          final profilsData = await _supabase
+              .from('profiles')
+              .select('id, role')
+              .inFilter('id', autreIdParConv.values.toSet().toList());
+
+          final roleParUserId = <String, String>{
+            for (final p in profilsData as List)
+              p['id'] as String: p['role'] as String? ?? 'etudiant',
+          };
+          for (final conv in directes) {
+            final autreId = autreIdParConv[conv.id];
+            if (autreId != null) {
+              conv.autreUtilisateurRole = roleParUserId[autreId];
+            }
+          }
+        }
+      }
 
       return conversations;
     } catch (e) {

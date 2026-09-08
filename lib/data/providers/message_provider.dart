@@ -23,18 +23,15 @@ class MessageProvider extends ChangeNotifier {
   List<ConversationModel> get conversations {
     if (_recherche.isEmpty) return _conversations;
     return _conversations.where((c) {
-      return c.nom
-              ?.toLowerCase()
-              .contains(_recherche.toLowerCase()) ??
-          c.membres.any((m) => m.userNom
-              .toLowerCase()
-              .contains(_recherche.toLowerCase()));
+      return c.nom?.toLowerCase().contains(_recherche.toLowerCase()) ??
+          c.membres.any(
+            (m) => m.userNom.toLowerCase().contains(_recherche.toLowerCase()),
+          );
     }).toList();
   }
 
   // Total non lus — pour le badge dans la bottom nav
-  int get totalNonLus =>
-      _conversations.fold(0, (sum, c) => sum + c.nonLus);
+  int get totalNonLus => _conversations.fold(0, (sum, c) => sum + c.nonLus);
 
   // ── INITIALISER ─────────────────────────────────────────
   Future<void> initialiser(String userId) async {
@@ -94,7 +91,10 @@ class MessageProvider extends ChangeNotifier {
 
   // ── MISE À JOUR DERNIER MESSAGE (appelé depuis ConversationScreen) ─
   void mettreAJourDernierMessage(
-      String convId, String message, DateTime activite) {
+    String convId,
+    String message,
+    DateTime activite,
+  ) {
     final index = _conversations.indexWhere((c) => c.id == convId);
     if (index == -1) return;
 
@@ -109,6 +109,10 @@ class MessageProvider extends ChangeNotifier {
       dernierMessage: message,
       derniereActivite: activite,
       createdAt: conv.createdAt,
+      description: conv.description, 
+      membresCount: conv.membresCount, 
+      membresApercu: conv.membresApercu, 
+      autreUtilisateurRole: conv.autreUtilisateurRole, 
       membres: conv.membres,
       nonLus: 0,
     );
@@ -126,8 +130,7 @@ class MessageProvider extends ChangeNotifier {
 
   // ── REALTIME ─────────────────────────────────────────────
   void _abonnerConversations(String userId) {
-    _canalConversations =
-        _service.ecouterConversations(userId, () async {
+    _canalConversations = _service.ecouterConversations(userId, () async {
       _conversations = await _service.chargerConversations(userId);
       notifyListeners();
     });

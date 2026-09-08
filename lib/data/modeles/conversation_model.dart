@@ -9,7 +9,12 @@ class ConversationModel {
   final String? dernierMessage;
   final String? dernierExpediteurId; // pour la double coche
   final DateTime derniereActivite;
+  final String? description;
+  List<String?> membresApercu;
+  final int membresCount;
   final DateTime createdAt;
+
+  String? autreUtilisateurRole;
 
   List<MembreModel> membres;
   int nonLus;
@@ -24,6 +29,10 @@ class ConversationModel {
     this.dernierMessage,
     this.dernierExpediteurId,
     required this.derniereActivite,
+    this.description,
+    this.membresCount=0,
+    this.membresApercu = const [],
+    this.autreUtilisateurRole,
     required this.createdAt,
     this.membres = const [],
     this.nonLus = 0,
@@ -45,6 +54,10 @@ class ConversationModel {
       createdAt: map['created_at'] != null
           ? DateTime.parse(map['created_at'])
           : DateTime.now(),
+      membresApercu: map['membres_apercu'] is List ? (map['membres_apercu'] as List).cast<String?>() : const [],
+      autreUtilisateurRole: map['autre_utilisateur_role'],
+      membresCount: map['membres_count'] ?? 0,
+      description: map['description'],
     );
   }
 

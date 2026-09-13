@@ -1,9 +1,9 @@
-// user_model.dart
-
 enum RoleUtilisateur { etudiant, delegue, association, admin }
 
+enum StatutEtudiant { simple, annonceur }
+
 class UserModel {
-  final String id;           // ID Supabase Auth
+  final String id;
   final String name;
   final String email;
   final String? photoUrl;
@@ -14,6 +14,9 @@ class UserModel {
   final String? niveau;
   final RoleUtilisateur role;
   final List<String> groups;
+
+  final StatutEtudiant statutEtudiant;
+  final bool estPremium;
 
   UserModel({
     required this.id,
@@ -27,6 +30,8 @@ class UserModel {
     this.niveau,
     this.role = RoleUtilisateur.etudiant,
     this.groups = const [],
+    this.statutEtudiant = StatutEtudiant.simple,
+    this.estPremium = false,
   });
 
   UserModel copyWith({
@@ -41,6 +46,8 @@ class UserModel {
     String? departement,
     RoleUtilisateur? role,
     List<String>? groups,
+    StatutEtudiant? statutEtudiant,
+    bool? estPremium,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -54,17 +61,18 @@ class UserModel {
       departement: departement ?? this.departement,
       role: role ?? this.role,
       groups: groups ?? this.groups,
+      statutEtudiant: statutEtudiant ?? this.statutEtudiant,
+      estPremium: estPremium ?? this.estPremium,
     );
   }
 
-  // Supabase (JSON) → Objet Dart
   factory UserModel.fromMap(Map<String, dynamic> map) {
     return UserModel(
       id: map['id'] ?? '',
       name: map['name'] ?? '',
       email: map['email'] ?? '',
-      photoUrl: map['photo_url'],              // ✅ snake_case
-      couvertureUrl: map['couverture_url'],    // ✅ snake_case
+      photoUrl: map['photo_url'],
+      couvertureUrl: map['couverture_url'],
       university: map['university'] ?? '',
       domaine: map['domaine'] ?? '',
       departement: map['departement'] ?? '',
@@ -74,23 +82,32 @@ class UserModel {
         orElse: () => RoleUtilisateur.etudiant,
       ),
       groups: List<String>.from(map['groups'] ?? []),
+      statutEtudiant: StatutEtudiant.values.firstWhere(
+        (e) => e.name == map['statut_etudiant'],
+        orElse: () => StatutEtudiant.simple,
+      ),
+      estPremium: map['est_premium'] ?? false,
     );
   }
 
-  // Objet Dart → Supabase (JSON)
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'name': name,
       'email': email,
-      'photo_url': photoUrl,                  // ✅ snake_case
-      'couverture_url': couvertureUrl,        // ✅ snake_case
+      'photo_url': photoUrl,
+      'couverture_url': couvertureUrl,
       'university': university,
       'domaine': domaine,
       'departement': departement,
       'niveau': niveau,
       'role': role.name,
       'groups': groups,
+      'statut_etudiant': statutEtudiant.name,
+      'est_premium': estPremium,
     };
   }
+
+  // ── Getters pratiques ────────────────────────────
+  bool get estAnnonceur => statutEtudiant == StatutEtudiant.annonceur;
 }

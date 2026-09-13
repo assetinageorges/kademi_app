@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/user_model.dart';
+import '../modeles/mandat_model.dart';
 
 import 'package:kademi_app/data/providers/suivi_provider.dart';
 
@@ -46,6 +47,11 @@ class AuthProvider extends ChangeNotifier {
   String? get selectedDepartement => _selectedDepartement;
   RoleUtilisateur get selectedRole => _selectedRole;
 
+  // ── Mandat délégué actif (portée la plus large, s'il y en a plusieurs) ──
+  MandatModel? _mandatActif;
+  MandatModel? get mandatActif => _mandatActif;
+  bool get estDelegueActif => _mandatActif != null && !_mandatActif!.estExpire;
+
   AuthProvider() {
     _initialiser();
   }
@@ -71,6 +77,8 @@ class AuthProvider extends ChangeNotifier {
       //Initialiser le cache ici si le SuiviProvider est déjà injecté
       if (_currentUser != null && !_estHorsLigne) {
         await _suiviProvider?.initialiserCache();
+        await _chargerMandatActif(_currentUser!.id);
+        notifyListeners();
       }
     });
   }
@@ -89,6 +97,7 @@ class AuthProvider extends ChangeNotifier {
             : null;
         await NotificationService.instance.synchroniserToken(user.id);
         await _suiviProvider?.initialiserCache();
+        if (!_estHorsLigne) await _chargerMandatActif(user.id);
         notifyListeners();
       }
     } catch (e) {
@@ -126,6 +135,7 @@ class AuthProvider extends ChangeNotifier {
         _currentUser = await _authService.obtenirProfil(user.id);
         await NotificationService.instance.synchroniserToken(user.id);
         await _suiviProvider?.initialiserCache();
+        if (!_estHorsLigne) await _chargerMandatActif(user.id);
         notifyListeners();
       } else {
         throw Exception("L'inscription a échoué.");
@@ -134,6 +144,47 @@ class AuthProvider extends ChangeNotifier {
       rethrow;
     } finally {
       _setLoading(false);
+    }
+  }
+
+  // ── CHARGER LE MANDAT DÉLÉGUÉ ACTIF ──────────────────────
+  // Priorité : general > faculte > parcours > promotion
+  // Un utilisateur peut avoir plusieurs mandats actifs simultanés
+  // (ex: délégué de promo ET délégué général) — on affiche le plus large.
+  Future<void> _chargerMandatActif(String userId) async {
+    try {
+      final data = await _supabase
+          .from('mandats')
+          .select()
+          .eq('utilisateur_id', userId)
+          .eq('statut', 'actif')
+          .order(
+            'portee',
+            ascending: true,
+          ); // trié alphabétiquement, réordonné ci-dessous
+
+      if (data == null || (data as List).isEmpty) {
+        _mandatActif = null;
+        return;
+      }
+
+      // Ordre de priorité explicite (l'ordre alphabétique de 'portee' ne correspond pas à la hiérarchie voulue)
+      const prioriteOrdre = ['general', 'faculte', 'parcours', 'promotion'];
+
+      final mandats = data
+          .map((m) => MandatModel.depuisMap(m as Map<String, dynamic>))
+          .toList();
+
+      mandats.sort(
+        (a, b) => prioriteOrdre
+            .indexOf(a.portee.name)
+            .compareTo(prioriteOrdre.indexOf(b.portee.name)),
+      );
+
+      _mandatActif = mandats.first;
+    } catch (e) {
+      debugPrint('Erreur chargement mandat actif : $e');
+      _mandatActif = null;
     }
   }
 
@@ -292,6 +343,7 @@ class AuthProvider extends ChangeNotifier {
     await NotificationService.instance.desactiverToken();
     await _authService.seDeconnecter();
     _currentUser = null;
+    _mandatActif = null;
     _selectedUniversity = null;
     _selectedDomain = null;
     _selectedDepartement = null;

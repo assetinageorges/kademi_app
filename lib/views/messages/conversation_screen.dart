@@ -154,7 +154,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           });
           return;
         }
-  
+
         // Nouveau message d'un autre utilisateur
         _cache[nouveau.id] = nouveau;
         setState(() => _messages.add(nouveau));
@@ -251,21 +251,21 @@ class _ConversationScreenState extends State<ConversationScreen> {
   }
 
   // ─── NOTIFIER LES AUTRES MEMBRES ─────────────────────────────
-Future<void> _notifierMembres(String contenu) async {
-  // Récupérer les autres membres de la conversation
-  final autresMembers = widget.conversation.membres
-      .where((m) => m.userId != widget.monId)
-      .toList();
+  Future<void> _notifierMembres(String contenu) async {
+    // Récupérer les autres membres de la conversation
+    final autresMembers = widget.conversation.membres
+        .where((m) => m.userId != widget.monId)
+        .toList();
 
-  for (final membre in autresMembers) {
-    await _service.notifierNouveauMessage(
-      destinataireId: membre.userId,
-      expediteurNom: widget.monNom,
-      contenu: contenu,
-      convId: widget.conversation.id,
-    );
+    for (final membre in autresMembers) {
+      await _service.notifierNouveauMessage(
+        destinataireId: membre.userId,
+        expediteurNom: widget.monNom,
+        contenu: contenu,
+        convId: widget.conversation.id,
+      );
+    }
   }
-}
 
   // ─── SUPPRIMER ───────────────────────────────────────────
   Future<void> _supprimerMessage(MessageModel msg) async {
@@ -400,7 +400,8 @@ Future<void> _notifierMembres(String contenu) async {
                                 fontStyle: FontStyle.italic,
                               ),
                             )
-                          else if (!widget.conversation.estGroupe &&
+                          else if (!(widget.conversation.estGroupe ||
+                                  widget.conversation.estCommunaute) &&
                               _utilisateursEnLigne.isNotEmpty)
                             Row(
                               children: const [
@@ -416,7 +417,8 @@ Future<void> _notifierMembres(String contenu) async {
                                 ),
                               ],
                             )
-                          else if (widget.conversation.estGroupe)
+                          else if (widget.conversation.estGroupe ||
+                              widget.conversation.estCommunaute)
                             Text(
                               '${widget.conversation.membres.length} membres'
                               '${_utilisateursEnLigne.isNotEmpty ? ' · ${_utilisateursEnLigne.length} en ligne' : ''}',
@@ -506,8 +508,10 @@ Future<void> _notifierMembres(String contenu) async {
 
         // Afficher nom dans les groupes
         final afficherNom =
-            widget.conversation.estGroupe && !estMoi && afficherAvatar;
-
+            (widget.conversation.estGroupe ||
+                widget.conversation.estCommunaute) &&
+            !estMoi &&
+            afficherAvatar;
         // Message cité
         final replyMsg = msg.replyTo != null ? _cache[msg.replyTo] : null;
 
@@ -598,9 +602,9 @@ class _AvatarAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final couleur = conversation.estClasse
-        ? const Color(0xFFD97706)
-        : conversation.estGroupe
+    final estMultiUtilisateur =
+        conversation.estGroupe || conversation.estCommunaute;
+    final couleur = estMultiUtilisateur
         ? const Color(0xFF7C3AED)
         : KademiColors.bleuProfond;
 

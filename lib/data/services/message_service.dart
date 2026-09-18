@@ -48,7 +48,7 @@ class MessageService {
       // ── Aperçu photos pour le stack d'avatars (groupes/classes) ──
       // Gratuit : déjà présent dans conversation_membres, aucune requête ajoutée
       for (final conv in conversations) {
-        if (conv.estGroupe) {
+        if (conv.estGroupe || conv.estCommunaute) {
           conv.membresApercu = conv.membres
               .map((m) => m.userPhoto)
               .take(3)
@@ -221,6 +221,11 @@ class MessageService {
     required List<Map<String, String>> membres,
     String type = 'groupe',
   }) async {
+    assert(
+      type != 'partenaire',
+      'Un canal partenaire naît de la validation d\'une demande_badge, jamais d\'un appel client.',
+    );
+
     try {
       final convData = await _supabase
           .from('conversations')
@@ -256,6 +261,17 @@ class MessageService {
       await _supabase.from('conversation_membres').insert(membresMaps);
       conv.membres = await _chargerMembres(conv.id);
       return conv;
+    } on PostgrestException catch (e) {
+      if (e.message.contains('Passe en Premium')) {
+        throw Exception(
+          'Tu as déjà un canal communautaire gratuit. Passe en Premium pour en créer davantage.',
+        );
+      }
+      if (e.code == '42501' || e.message.contains('row-level security')) {
+        throw Exception('Tu n\'as pas les droits pour créer ce type de canal.');
+      }
+      debugPrint('Erreur créer groupe : ${e.message}');
+      rethrow;
     } catch (e) {
       debugPrint('Erreur créer groupe : $e');
       rethrow;

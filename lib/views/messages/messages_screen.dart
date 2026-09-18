@@ -236,18 +236,27 @@ class _MessagesScreenState extends State<MessagesScreen>
           );
         }
 
-        // ── Séparation : Communauté (classe + associations) vs Discussions ──
+        // ── Séparation : Cercles / Repères / Partenaires vs Discussions ──
         final toutes = msgProvider.conversations;
-        final classes = toutes.where((c) => c.estClasse).toList();
-        final associations = toutes
-            .where((c) => c.estGroupe && !c.estClasse)
+        final associations = toutes.where((c) => c.estAssociation).toList();
+        final communautaires = toutes.where((c) => c.estCommunautaire).toList();
+        final partenaires = toutes
+            .where((c) => c.estPartenaire && c.estVisible)
             .toList();
-        final discussions = toutes.where((c) => c.estDirect).toList();
+        final discussions = toutes
+            .where((c) => c.estDirect || c.estGroupe)
+            .toList();
 
         return TabBarView(
           controller: _ongletCtrl,
           children: [
-            _buildOngletCommunaute(classes, associations, user, msgProvider),
+            _buildOngletCommunaute(
+              associations,
+              communautaires,
+              partenaires,
+              user,
+              msgProvider,
+            ),
             _buildOngletDiscussions(discussions, user, msgProvider),
           ],
         );
@@ -256,18 +265,19 @@ class _MessagesScreenState extends State<MessagesScreen>
   }
 
   Widget _buildOngletCommunaute(
-    List classes,
     List associations,
+    List communautaires,
+    List partenaires,
     dynamic user,
     dynamic msgProvider,
   ) {
-    if (classes.isEmpty && associations.isEmpty) {
+    if (associations.isEmpty && communautaires.isEmpty && partenaires.isEmpty) {
       return EtatVideConversations(
         icon: Icons.groups_rounded,
         titre: 'Aucune communauté pour le moment',
         sousTitre:
-            'Rejoins ta classe ou une association\npour recevoir les infos officielles.',
-        labelBouton: 'Créer un groupe',
+            'Rejoins un Cercle ou un Repère\npour recevoir les infos et échanger.',
+        labelBouton: 'Créer un canal',
         onAction: () =>
             afficherChoixNouvelleConversation(context, user.id, user.name),
       );
@@ -278,58 +288,49 @@ class _MessagesScreenState extends State<MessagesScreen>
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
-          if (classes.isNotEmpty) ...[
-            const EnteteSectionConversations(
-              icon: Icons.school_rounded,
-              titre: 'Ma classe',
-              couleur: Color(0xFFD97706),
-            ),
-            ...classes.map(
-              (c) => Column(
-                children: [
-                  CommunityCard(
-                    conv: c,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ConversationScreen(
-                          conversation: c,
-                          monId: user.id,
-                          monNom: user.name,
-                          monPhoto: user.photoUrl,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           if (associations.isNotEmpty) ...[
             const EnteteSectionConversations(
               icon: Icons.diversity_3_rounded,
-              titre: 'Associations & Clubs',
+              titre: 'Cercles Reconnus',
               couleur: Color(0xFF7C3AED),
             ),
-            ...associations.map(
-              (c) => CommunityCard(
-                conv: c,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ConversationScreen(
-                      conversation: c,
-                      monId: user.id,
-                      monNom: user.name,
-                      monPhoto: user.photoUrl,
-                    ),
-                  ),
-                ),
-              ),
+            ...associations.map((c) => _cardCommunaute(c, user)),
+          ],
+          if (communautaires.isNotEmpty) ...[
+            const EnteteSectionConversations(
+              icon: Icons.explore_rounded,
+              titre: 'Repères Étudiants',
+              couleur: KademiColors.bleuCyan,
             ),
+            ...communautaires.map((c) => _cardCommunaute(c, user)),
+          ],
+          if (partenaires.isNotEmpty) ...[
+            const EnteteSectionConversations(
+              icon: Icons.workspace_premium_rounded,
+              titre: 'Partenaires Certifiés',
+              couleur: Color(0xFFB45309),
+            ),
+            ...partenaires.map((c) => _cardCommunaute(c, user)),
           ],
           const SizedBox(height: 80),
         ],
+      ),
+    );
+  }
+
+  Widget _cardCommunaute(dynamic c, dynamic user) {
+    return CommunityCard(
+      conv: c,
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ConversationScreen(
+            conversation: c,
+            monId: user.id,
+            monNom: user.name,
+            monPhoto: user.photoUrl,
+          ),
+        ),
       ),
     );
   }

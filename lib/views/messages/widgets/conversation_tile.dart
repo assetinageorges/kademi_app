@@ -159,10 +159,7 @@ class _Avatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Couleur selon le type
-    final couleur = conv.estClasse
-        ? const Color(0xFFD97706)
-        : conv.estGroupe
+    final couleur = conv.estGroupe
         ? const Color(0xFF7C3AED)
         : KademiColors.bleuProfond;
 
@@ -201,7 +198,6 @@ class _Avatar extends StatelessWidget {
                 )
               : null,
         ),
-        // Badge type
         Positioned(
           bottom: 0,
           right: 0,
@@ -214,11 +210,7 @@ class _Avatar extends StatelessWidget {
               border: Border.all(color: Colors.white, width: 1.5),
             ),
             child: Icon(
-              conv.estClasse
-                  ? Icons.school_rounded
-                  : conv.estGroupe
-                  ? Icons.group_rounded
-                  : Icons.person_rounded,
+              conv.estGroupe ? Icons.group_rounded : Icons.person_rounded,
               size: 8,
               color: Colors.white,
             ),

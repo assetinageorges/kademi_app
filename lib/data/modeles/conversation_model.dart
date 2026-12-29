@@ -1,4 +1,5 @@
 // lib/data/modeles/conversation_model.dart
+import 'user_model.dart';
 
 class ConversationModel {
   final String id;
@@ -13,10 +14,14 @@ class ConversationModel {
 
   final String? description;
   final int membresCount;
-  final int? limiteMembres;                    // ← nouveau
-  final String statutValidation;                // ← nouveau, défaut 'auto'
+  final int? limiteMembres;
+  final String statutValidation;
   List<String?> membresApercu;
   String? autreUtilisateurRole;
+
+  final PorteeDiffusion? porteeDiffusion;
+  final String? cibleDiffusionId;
+  final String modeAdhesion;
 
   List<MembreModel> membres;
   int nonLus;
@@ -34,10 +39,13 @@ class ConversationModel {
     required this.createdAt,
     this.description,
     this.membresCount = 0,
-    this.limiteMembres,                          // ← nouveau
-    this.statutValidation = 'auto',               // ← nouveau
+    this.limiteMembres,
+    this.statutValidation = 'auto',
     this.membresApercu = const [],
     this.autreUtilisateurRole,
+    this.porteeDiffusion,
+    this.cibleDiffusionId,
+    this.modeAdhesion = 'libre',
     this.membres = const [],
     this.nonLus = 0,
     this.dernierMessageLu = false,
@@ -60,17 +68,19 @@ class ConversationModel {
           : DateTime.now(),
       description: map['description'],
       membresCount: map['membres_count'] ?? 0,
-      limiteMembres: map['limite_membres'],        // ← nouveau
-      statutValidation: map['statut_validation'] ?? 'auto', // ← nouveau
+      limiteMembres: map['limite_membres'],
+      statutValidation: map['statut_validation'] ?? 'auto',
+      porteeDiffusion: PorteeDiffusionExt.depuisBdd(map['portee_diffusion']),
+      cibleDiffusionId: map['cible_diffusion_id'],
+      modeAdhesion: map['mode_adhesion'] ?? 'libre',
       membresApercu: map['membres_apercu'] is List
           ? (map['membres_apercu'] as List).cast<String?>()
           : const [],
-      autreUtilisateurRole: map['autre_role'],      // ⚠️ corrigé — voir note ci-dessous
+      autreUtilisateurRole: map['autre_role'],
     );
   }
 
   String nomAffiche(String monId) {
-    // ⚠️ 'classe' retiré — les canaux de classe officielle n'existent plus dans Messages
     if (estGroupe || estAssociation || estCommunautaire || estPartenaire) {
       return nom ?? 'Groupe';
     }
@@ -93,19 +103,17 @@ class ConversationModel {
     return n.substring(0, n.length >= 2 ? 2 : 1).toUpperCase();
   }
 
-  // ── Types de canaux (alignés sur la contrainte SQL) ──────
+  bool get estAdhesionLibre => modeAdhesion == 'libre';
+
   bool get estDirect => type == 'direct';
-  bool get estGroupe => type == 'groupe';           // groupe libre, sans badge
+  bool get estGroupe => type == 'groupe';
   bool get estAssociation => type == 'association';
   bool get estCommunautaire => type == 'communautaire';
   bool get estPartenaire => type == 'partenaire';
 
   bool get estCommunaute => estAssociation || estCommunautaire || estPartenaire;
 
-  // Un partenaire n'est affichable que si son badge a été validé par un admin
   bool get estVisible => type != 'partenaire' || statutValidation == 'valide';
-
-  // ⚠️ estClasse retiré — plus de type 'classe' dans conversations
 }
 
 class MembreModel {

@@ -1,11 +1,18 @@
 // data/services/publication_service.dart
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/post_model.dart';
 import '../modeles/annonce_model.dart';
 import '../modeles/evenement_model.dart';
+
+class PublicationException implements Exception {
+  final String message;
+  const PublicationException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class PublicationService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -31,12 +38,28 @@ class PublicationService {
 
   // ── ANNONCES (délégué) ───────────────────────────────────
 
-  Future<void> creerAnnonce(AnnonceModel annonce) async {
+  /// [portee] et [cibleId] viennent du mandat choisi par le délégué.
+  /// La base refuse toute portée qui ne correspond à aucun mandat actif,
+  /// et le message de la base est renvoyé tel quel à l'utilisateur.
+  Future<void> creerAnnonce(
+    AnnonceModel annonce, {
+    required String portee,
+    String? cibleId,
+  }) async {
     try {
-      await _supabase.from('annonces').insert(annonce.versMap());
+      await _supabase.from('annonces').insert({
+        ...annonce.versMap(),
+        'portee': portee,
+        'cible_id': cibleId,
+      });
+    } on PostgrestException catch (e) {
+      debugPrint('Erreur création annonce : ${e.message}');
+      throw PublicationException(e.message);
     } catch (e) {
       debugPrint('Erreur création annonce : $e');
-      rethrow;
+      throw const PublicationException(
+        'Publication impossible. Vérifie ta connexion puis réessaie.',
+      );
     }
   }
 
@@ -101,18 +124,19 @@ class PublicationService {
       onProgress?.call(0.4);
 
       // ── Upload binaire → fonctionne partout ──────────────
-      await _supabase.storage.from(bucket).uploadBinary(
-        chemin,
-        bytes,
-        fileOptions: FileOptions(
-          upsert: true,
-          contentType: 'image/$extension',
-        ),
-      );
+      await _supabase.storage
+          .from(bucket)
+          .uploadBinary(
+            chemin,
+            bytes,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: 'image/$extension',
+            ),
+          );
       onProgress?.call(0.9);
 
-      final String url =
-          _supabase.storage.from(bucket).getPublicUrl(chemin);
+      final String url = _supabase.storage.from(bucket).getPublicUrl(chemin);
       onProgress?.call(1.0);
 
       return url;

@@ -2,6 +2,78 @@ enum RoleUtilisateur { etudiant, delegue, association, admin }
 
 enum StatutEtudiant { simple, annonceur }
 
+enum PorteeDiffusion {
+  promotion,
+  parcours,
+  faculte,
+  general,
+  interUniversitaire,
+}
+
+extension PorteeDiffusionExt on PorteeDiffusion {
+  String get valeurBdd {
+    switch (this) {
+      case PorteeDiffusion.promotion:
+        return 'promotion';
+      case PorteeDiffusion.parcours:
+        return 'parcours';
+      case PorteeDiffusion.faculte:
+        return 'faculte';
+      case PorteeDiffusion.general:
+        return 'general';
+      case PorteeDiffusion.interUniversitaire:
+        return 'inter_universitaire';
+    }
+  }
+
+  int get poids {
+    switch (this) {
+      case PorteeDiffusion.promotion:
+        return 1;
+      case PorteeDiffusion.parcours:
+        return 2;
+      case PorteeDiffusion.faculte:
+        return 3;
+      case PorteeDiffusion.general:
+        return 4;
+      case PorteeDiffusion.interUniversitaire:
+        return 5;
+    }
+  }
+
+  String get libelle {
+    switch (this) {
+      case PorteeDiffusion.promotion:
+        return 'Ma promotion';
+      case PorteeDiffusion.parcours:
+        return 'Ma filière';
+      case PorteeDiffusion.faculte:
+        return 'Ma faculté';
+      case PorteeDiffusion.general:
+        return 'Toute l\'université';
+      case PorteeDiffusion.interUniversitaire:
+        return 'Plusieurs universités';
+    }
+  }
+
+  static PorteeDiffusion? depuisBdd(String? valeur) {
+    switch (valeur) {
+      case 'promotion':
+        return PorteeDiffusion.promotion;
+      case 'parcours':
+        return PorteeDiffusion.parcours;
+      case 'faculte':
+        return PorteeDiffusion.faculte;
+      case 'general':
+        return PorteeDiffusion.general;
+      case 'inter_universitaire':
+        return PorteeDiffusion.interUniversitaire;
+      default:
+        return null;
+    }
+  }
+}
+
 class UserModel {
   final String id;
   final String name;
@@ -14,6 +86,7 @@ class UserModel {
   final String? niveau;
   final RoleUtilisateur role;
   final List<String> groups;
+  final PorteeDiffusion? porteeMaxAutorisee;
 
   final StatutEtudiant statutEtudiant;
   final bool estPremium;
@@ -30,6 +103,7 @@ class UserModel {
     this.niveau,
     this.role = RoleUtilisateur.etudiant,
     this.groups = const [],
+    this.porteeMaxAutorisee,
     this.statutEtudiant = StatutEtudiant.simple,
     this.estPremium = false,
   });
@@ -82,6 +156,9 @@ class UserModel {
         orElse: () => RoleUtilisateur.etudiant,
       ),
       groups: List<String>.from(map['groups'] ?? []),
+      porteeMaxAutorisee: PorteeDiffusionExt.depuisBdd(
+        map['portee_max_autorisee'],
+      ),
       statutEtudiant: StatutEtudiant.values.firstWhere(
         (e) => e.name == map['statut_etudiant'],
         orElse: () => StatutEtudiant.simple,
@@ -103,6 +180,7 @@ class UserModel {
       'niveau': niveau,
       'role': role.name,
       'groups': groups,
+      'portee_max_autorisee': porteeMaxAutorisee?.valeurBdd,
       'statut_etudiant': statutEtudiant.name,
       'est_premium': estPremium,
     };
@@ -110,4 +188,11 @@ class UserModel {
 
   // ── Getters pratiques ────────────────────────────
   bool get estAnnonceur => statutEtudiant == StatutEtudiant.annonceur;
+
+  List<PorteeDiffusion> get porteesAutorisees {
+    if (porteeMaxAutorisee == null) return [];
+    return PorteeDiffusion.values
+        .where((p) => p.poids <= porteeMaxAutorisee!.poids)
+        .toList();
+  }
 }

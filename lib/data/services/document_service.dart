@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:universal_html/html.dart' as html; 
-import 'package:universal_io/io.dart' as io; 
+import 'package:universal_html/html.dart' as html;
+import 'package:universal_io/io.dart' as io;
 import '../modeles/document_model.dart';
+
+import 'publication_service.dart';
 
 class DocumentService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -22,7 +24,9 @@ class DocumentService {
       final data = await _supabase
           .from('documents')
           .select()
-          .or('target_path.eq.$targetPath,target_path.eq.CAMPUS,target_path.eq.FILIERE')
+          .or(
+            'target_path.eq.$targetPath,target_path.eq.CAMPUS,target_path.eq.FILIERE',
+          )
           .order('created_at', ascending: false)
           .limit(50);
       debugPrint('📄 Documents trouvés : ${(data as List).length}');
@@ -62,18 +66,20 @@ class DocumentService {
       // ── CAS 1 : SI WEB (Netlify / Navigateurs) ──────────────────────────
       if (kIsWeb) {
         onProgress?.call(0.1);
-        
+
         final urlUri = Uri.parse(doc.fichierUrl);
-        final urlForceDownload = urlUri.replace(
-          queryParameters: {...urlUri.queryParameters, 'download': ''}
-        ).toString();
+        final urlForceDownload = urlUri
+            .replace(
+              queryParameters: {...urlUri.queryParameters, 'download': ''},
+            )
+            .toString();
 
         final anchor = html.AnchorElement(href: urlForceDownload)
           ..setAttribute("download", doc.titre)
-          ..target = '_blank'; 
-        
+          ..target = '_blank';
+
         anchor.click();
-        
+
         onProgress?.call(1.0);
         _incrementerCompteur(doc.id);
         return 'web_download';
@@ -102,10 +108,10 @@ class DocumentService {
       int recusBytes = 0;
 
       final sink = fichier.openWrite();
-      
+
       // Fluidité UI : traitement asynchrone non bloquant
       await Future.delayed(const Duration(milliseconds: 5));
-      
+
       await for (final chunk in response.stream) {
         sink.add(chunk);
         recusBytes += chunk.length;
@@ -145,7 +151,8 @@ class DocumentService {
   // 3. ENREGISTREMENT ET UPLOAD (ÉCRITURE BDD + STORAGE)
   // ═══════════════════════════════════════════════════════════════
 
-  /// Gère l'upload binaire vers le Storage PUIS l'insertion de la ligne en BDD
+  /// [portee] et [cibleId] viennent du mandat choisi.
+  /// Pour un admin ou une association, ils restent null.
   Future<void> uploaderEtEnregistrerDocument({
     required Uint8List bytes,
     required String nomFichier,
@@ -154,27 +161,32 @@ class DocumentService {
     required String userId,
     required String userName,
     required int tailleOctets,
+    String? portee,
+    String? cibleId,
   }) async {
+    final extension = nomFichier.split('.').last.toLowerCase().trim();
+    final nomUniqueStorage =
+        '${userId}_${DateTime.now().millisecondsSinceEpoch}.$extension';
+    final cheminStorage = '$userId/documents/$nomUniqueStorage';
+
+    // 1. Fichier sur le Storage
+    await _supabase.storage
+        .from('documents')
+        .uploadBinary(
+          cheminStorage,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: _mimeType(extension),
+            upsert: true,
+          ),
+        );
+
+    final urlFinale = Uri.parse(
+      _supabase.storage.from('documents').getPublicUrl(cheminStorage),
+    ).toString();
+
+    // 2. Ligne en base. Si la base refuse (mandat, portée), on supprime le fichier.
     try {
-      final extension = nomFichier.split('.').last.toLowerCase().trim();
-      final nomUniqueStorage = '${userId}_${DateTime.now().millisecondsSinceEpoch}.$extension';
-      final cheminStorage = '$userId/documents/$nomUniqueStorage';
-
-      // 1. Push du fichier binaire sur Supabase Storage
-      await _supabase.storage.from('documents').uploadBinary(
-            cheminStorage,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: _mimeType(extension),
-              upsert: true,
-            ),
-          );
-
-      // 2. Génération de l'URL publique nettoyée
-      final urlResponse = _supabase.storage.from('documents').getPublicUrl(cheminStorage);
-      final urlFinale = Uri.parse(urlResponse).toString();
-
-      // 3. Insertion SQL dans la table 'documents'
       await _supabase.from('documents').insert({
         'auteur_id': userId,
         'auteur_nom': userName,
@@ -184,9 +196,16 @@ class DocumentService {
         'taille_octets': tailleOctets,
         'target_path': targetPath,
         'telechargements': 0,
+        'portee': portee,
+        'cible_id': cibleId,
       });
+    } on PostgrestException catch (e) {
+      debugPrint('Erreur enregistrement document : ${e.message}');
+      await _supabase.storage.from('documents').remove([cheminStorage]);
+      throw PublicationException(e.message);
     } catch (e) {
-      debugPrint('Erreur upload et enregistrement document : $e');
+      debugPrint('Erreur enregistrement document : $e');
+      await _supabase.storage.from('documents').remove([cheminStorage]);
       rethrow;
     }
   }
@@ -196,7 +215,10 @@ class DocumentService {
   // ═══════════════════════════════════════════════════════════════
 
   /// Modifier le titre d'un document existant
-  Future<void> modifierTitreDocument(String documentId, String nouveauTitre) async {
+  Future<void> modifierTitreDocument(
+    String documentId,
+    String nouveauTitre,
+  ) async {
     try {
       await _supabase
           .from('documents')
@@ -218,7 +240,7 @@ class DocumentService {
       final uri = Uri.parse(doc.fichierUrl);
       final pathSegments = uri.pathSegments;
       final bucketIndex = pathSegments.indexOf('documents');
-      
+
       if (bucketIndex != -1 && bucketIndex < pathSegments.length - 1) {
         final cheminStorage = pathSegments.sublist(bucketIndex + 1).join('/');
         // Suppression dans le bucket
@@ -251,8 +273,8 @@ class DocumentService {
   // ═══════════════════════════════════════════════════════════════
 
   Future<io.Directory> _dossierKademi() async {
-    if (kIsWeb) return io.Directory(''); 
-    
+    if (kIsWeb) return io.Directory('');
+
     final base = await getApplicationDocumentsDirectory();
     final dir = io.Directory('${base.path}/Kademi');
     if (!await dir.exists()) await dir.create(recursive: true);
@@ -269,34 +291,48 @@ class DocumentService {
     return 'pdf';
   }
 
-  void _incrementerCompteur(String documentId) {
-    _supabase
-        .rpc('incrementer_telechargement', params: {'document_id': documentId})
-        .then((_) {})
-        .catchError((e) => debugPrint('Compteur erreur : $e'));
+  Future<void> _incrementerCompteur(String documentId) async {
+    try {
+      await _supabase.rpc(
+        'incrementer_telechargement',
+        params: {'document_id': documentId},
+      );
+    } catch (e) {
+      debugPrint('Compteur erreur : $e');
+    }
   }
 
   String _mimeType(String ext) {
     switch (ext) {
-      case 'pdf': return 'application/pdf';
+      case 'pdf':
+        return 'application/pdf';
       case 'jpg':
-      case 'jpeg': return 'image/jpeg';
-      case 'png': return 'image/png';
-      case 'doc': return 'application/msword';
-      case 'docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-      default: return 'application/octet-stream';
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'doc':
+        return 'application/msword';
+      case 'docx':
+        return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      default:
+        return 'application/octet-stream';
     }
   }
 
   String _parseType(String ext) {
     switch (ext) {
-      case 'pdf': return 'pdf';
+      case 'pdf':
+        return 'pdf';
       case 'jpg':
       case 'jpeg':
-      case 'png': return 'image';
+      case 'png':
+        return 'image';
       case 'doc':
-      case 'docx': return 'docx';
-      default: return 'autre';
+      case 'docx':
+        return 'docx';
+      default:
+        return 'autre';
     }
   }
 }

@@ -24,19 +24,28 @@ import 'package:kademi_app/views/onboarding/welcome.dart';
 import 'package:kademi_app/data/services/notification_service.dart';
 import 'views/onboarding/onboarding.dart';
 
+// Configuration fournie au lancement : jamais en dur dans le code.
+// Lancement : flutter run --dart-define-from-file=dart_defines.json
+const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+void _verifierConfiguration() {
+  if (_supabaseUrl.isEmpty || _supabaseAnonKey.isEmpty) {
+    throw StateError(
+      'Configuration manquante : lancez l\'app avec '
+      '--dart-define-from-file=dart_defines.json',
+    );
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  _verifierConfiguration();
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Supabase.initialize(
-    url: const String.fromEnvironment(
-      'SUPABASE_URL',
-      defaultValue: 'https://fhuzreagkpdiwjnhvasm.supabase.co',
-    ),
-    anonKey: const String.fromEnvironment(
-      'SUPABASE_ANON_KEY',
-      defaultValue:
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZodXpyZWFna3BkaXdqbmh2YXNtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MDQzMTUsImV4cCI6MjA5Mjk4MDMxNX0.R-Ip8Cq2h4mPtr2zZowTf9wV0FYn3spfbPs-yyLwaEc',
-    ),
+    url: _supabaseUrl,
+    anonKey: _supabaseAnonKey,
   );
 
   if (!kIsWeb) {

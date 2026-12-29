@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart'; // ← kIsWeb + ChangeNotifier
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/document_model.dart';
 import '../modeles/user_model.dart';
+import '../services/mandat_service.dart';
+import '../services/publication_service.dart';
 import '../services/document_service.dart';
 
 class DocumentProvider extends ChangeNotifier {
@@ -97,12 +99,15 @@ class DocumentProvider extends ChangeNotifier {
   // 2. UPLOAD / PARTAGE
   // ═══════════════════════════════════════════════════════════
 
+   /// [mandat] est obligatoire pour un délégué. Pour un admin ou une association,
+  /// il reste null et l'ancien comportement s'applique (publicCible).
   Future<bool> partagerDocument({
     required Uint8List bytes,
     required String nomFichier,
     required String titre,
     required String publicCible,
     required UserModel utilisateur,
+    MandatActif? mandat,
   }) async {
     _enTraindUploader = true;
     _progressionUpload = 0.2;
@@ -110,15 +115,24 @@ class DocumentProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Résolution du targetPath selon la cible choisie
+      final cheminPromo = cheminPromotion(utilisateur);
+
+      // Délégué : la cible vient du mandat choisi. Les autres rôles gardent
+      // le comportement d'origine.
       final String targetPath;
-      if (publicCible == 'ma_promo') {
-        targetPath =
-            '${utilisateur.niveau}_${utilisateur.domaine}_${utilisateur.university}'
-                .toUpperCase()
-                .replaceAll(' ', '_');
+      final String? portee;
+      final String? cibleId;
+
+      if (mandat != null) {
+        targetPath = cheminCiblePourMandat(mandat, cheminPromo);
+        portee = mandat.portee;
+        cibleId = mandat.cibleId;
       } else {
-        targetPath = publicCible.toUpperCase(); // 'CAMPUS' ou 'FILIERE'
+        targetPath = publicCible == 'ma_promo'
+            ? cheminPromo
+            : publicCible.toUpperCase();
+        portee = null;
+        cibleId = null;
       }
 
       _progressionUpload = 0.5;
@@ -132,26 +146,33 @@ class DocumentProvider extends ChangeNotifier {
         userId: utilisateur.id,
         userName: utilisateur.name,
         tailleOctets: bytes.length,
+        portee: portee,
+        cibleId: cibleId,
       );
 
       _progressionUpload = 0.9;
       notifyListeners();
-      //  notification après upload réussi (non bloquant)
+
       _notifierNouveauDocument(
         auteurId: utilisateur.id,
         auteurNom: utilisateur.name,
         titreDocument: titre,
       );
+
       _progressionUpload = 1.0;
       notifyListeners();
 
-      // Recharger la liste pour afficher le nouveau document
       await charger(utilisateur);
-
       _resetEtatsUpload();
       return true;
+    } on PublicationException catch (e) {
+      _erreur = e.message;
+      _enTraindUploader = false;
+      notifyListeners();
+      return false;
     } catch (e) {
-      _erreur = 'Erreur lors du partage du document';
+      debugPrint('Erreur partagerDocument : $e');
+      _erreur = 'Partage impossible. Vérifie ta connexion puis réessaie.';
       _enTraindUploader = false;
       notifyListeners();
       return false;

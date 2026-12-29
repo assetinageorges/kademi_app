@@ -1,12 +1,15 @@
+// lib/views/documents/widgets/upload_document_sheet.dart
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart' show kIsWeb; 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:kademi_app/core/constants/appli_couleurs.dart';
+import 'package:kademi_app/data/modeles/user_model.dart';
 import 'package:kademi_app/data/providers/auth_provider.dart';
-import 'package:kademi_app/data/providers/document_provider.dart'; // 🚀 AJOUT
+import 'package:kademi_app/data/providers/document_provider.dart';
+import 'package:kademi_app/data/services/mandat_service.dart';
 import 'package:provider/provider.dart';
-import 'package:universal_io/io.dart' as io; 
+import 'package:universal_io/io.dart' as io;
 
 // ─── Point d'entrée statique ──────────────────────────────────
 class UploadDocumentSheet extends StatefulWidget {
@@ -26,14 +29,32 @@ class UploadDocumentSheet extends StatefulWidget {
   State<UploadDocumentSheet> createState() => _UploadDocumentSheetState();
 }
 
-// ─── État principal ───────────────────────────────────────────
 class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
   final _titreCtrl = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final _mandatService = MandatService();
 
   PlatformFile? _fichierSelectionne;
-  String _publicCible = 'ma_promo';   // ma_promo | campus | filiere
+  String _publicCible = 'ma_promo'; // utilisé par admin et association
   String? _erreurLocale;
+
+  // Délégué : mandats publiables et mandat choisi
+  List<MandatActif> _mandats = [];
+  MandatActif? _mandatChoisi;
+  bool _chargementMandats = false;
+  String? _erreurMandats;
+
+  bool _estDelegue = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = context.read<AuthProvider>().currentUser;
+    _estDelegue = user?.role == RoleUtilisateur.delegue;
+    if (_estDelegue && user != null) {
+      _chargerMandats(user.id);
+    }
+  }
 
   @override
   void dispose() {
@@ -41,10 +62,35 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
     super.dispose();
   }
 
+  Future<void> _chargerMandats(String userId) async {
+    setState(() {
+      _chargementMandats = true;
+      _erreurMandats = null;
+    });
+    try {
+      final liste = await _mandatService.mandatsActifs(userId);
+      if (!mounted) return;
+      // Les mandats « faculté » ne sont pas proposés : aucune règle de lecture
+      // ne rattache encore ces publications à un public.
+      final publiables = liste.where((m) => m.portee != 'faculte').toList();
+      setState(() {
+        _mandats = publiables;
+        _mandatChoisi = publiables.length == 1 ? publiables.first : null;
+        _chargementMandats = false;
+      });
+    } on MandatException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _erreurMandats = e.message;
+        _chargementMandats = false;
+      });
+    }
+  }
+
   // ── Sélectionner un fichier ───────────────────────────────
   Future<void> _choisirFichier() async {
     HapticFeedback.selectionClick();
-    
+
     final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx'],
@@ -56,8 +102,7 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
       setState(() {
         _fichierSelectionne = fichier;
         _erreurLocale = null;
-        
-        // Pré-remplir le titre avec le nom du fichier (sans extension)
+
         if (_titreCtrl.text.isEmpty) {
           final nom = fichier.name;
           final dot = nom.lastIndexOf('.');
@@ -67,44 +112,50 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
     }
   }
 
-  // ── Traitement de l'envoi via le Provider ──────────────────
+  bool get _peutUploader {
+    if (_fichierSelectionne == null) return false;
+    if (_estDelegue && _mandatChoisi == null) return false;
+    return true;
+  }
+
+  // ── Envoi via le Provider ─────────────────────────────────
   Future<void> _uploader() async {
     if (!_formKey.currentState!.validate()) return;
     if (_fichierSelectionne == null) {
       setState(() => _erreurLocale = 'Sélectionne un fichier.');
       return;
     }
+    if (_estDelegue && _mandatChoisi == null) {
+      setState(
+        () => _erreurLocale = 'Choisis le mandat au nom duquel publier.',
+      );
+      return;
+    }
 
     HapticFeedback.mediumImpact();
-    
+
     final authProvider = context.read<AuthProvider>();
     final docProvider = context.read<DocumentProvider>();
     final user = authProvider.currentUser;
-    
     if (user == null) return;
 
     try {
       final fichier = _fichierSelectionne!;
-      
-      // 🚀 Lecture multiplateforme sécurisée des octets (bytes)
-      Uint8List bytes;
-      if (kIsWeb) {
-        bytes = fichier.bytes!; 
-      } else {
-        bytes = fichier.bytes ?? await io.File(fichier.path!).readAsBytes();
-      }
 
-      // 🚀 Appel officiel de notre méthode centralisée dans le Provider
+      final Uint8List bytes = (kIsWeb)
+          ? fichier.bytes!
+          : (fichier.bytes ?? await io.File(fichier.path!).readAsBytes());
+
       final succes = await docProvider.partagerDocument(
         bytes: bytes,
         nomFichier: fichier.name,
         titre: _titreCtrl.text.trim(),
         publicCible: _publicCible,
         utilisateur: user,
+        mandat: _estDelegue ? _mandatChoisi : null,
       );
 
       if (succes && mounted) {
-        // Quitte la sheet en retournant 'true' pour notifier l'UI parente du succès
         Navigator.pop(context, true);
       }
     } catch (e) {
@@ -116,14 +167,12 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
   @override
   Widget build(BuildContext context) {
     final hauteurClavier = MediaQuery.of(context).viewInsets.bottom;
-    
-    // 🚀 Écoute des états réactifs globaux de l'upload depuis le Provider
+
     final docProviderWatch = context.watch<DocumentProvider>();
     final enTraindUploader = docProviderWatch.enTraindUploader;
     final progression = docProviderWatch.progressionUpload;
     final erreurGlobale = docProviderWatch.erreur;
 
-    // Priorité à l'erreur renvoyée par le serveur via le provider
     final affichageErreur = erreurGlobale ?? _erreurLocale;
 
     return Padding(
@@ -147,14 +196,14 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // ① Zone sélection fichier
+                      // ① Fichier
                       _ZoneSelecteurFichier(
                         fichier: _fichierSelectionne,
                         onChoisir: enTraindUploader ? null : _choisirFichier,
                       ),
                       const SizedBox(height: 20),
 
-                      // ② Champ titre
+                      // ② Titre
                       const _LabelChamp(texte: 'Titre du document'),
                       const SizedBox(height: 8),
                       _ChampTitre(
@@ -163,24 +212,30 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
                       ),
                       const SizedBox(height: 20),
 
-                      // ③ Public cible
-                      const _LabelChamp(texte: 'Visible par'),
-                      const SizedBox(height: 8),
-                      _SelectorPublic(
-                        valeur: _publicCible,
-                        onChanger: enTraindUploader
-                            ? null
-                            : (v) => setState(() => _publicCible = v),
-                      ),
+                      // ③ Visibilité : mandat (délégué) ou choix historique
+                      if (_estDelegue) ...[
+                        const _LabelChamp(texte: 'Publier au nom de'),
+                        const SizedBox(height: 8),
+                        _sectionMandat(enTraindUploader),
+                      ] else ...[
+                        const _LabelChamp(texte: 'Visible par'),
+                        const SizedBox(height: 8),
+                        _SelectorPublic(
+                          valeur: _publicCible,
+                          onChanger: enTraindUploader
+                              ? null
+                              : (v) => setState(() => _publicCible = v),
+                        ),
+                      ],
                       const SizedBox(height: 20),
 
-                      // ④ Barre de progression réactive
+                      // ④ Progression
                       if (enTraindUploader) ...[
                         _BarreUpload(progression: progression),
                         const SizedBox(height: 16),
                       ],
 
-                      // ⑤ Zone de messages d'erreurs
+                      // ⑤ Erreurs
                       if (affichageErreur != null) ...[
                         _MessageErreur(message: affichageErreur),
                         const SizedBox(height: 16),
@@ -191,10 +246,10 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
               ),
             ),
 
-            // ⑥ Bouton upload lié à l'état du Provider
+            // ⑥ Bouton
             _BoutonUpload(
               uploading: enTraindUploader,
-              fichierChoisi: _fichierSelectionne != null,
+              fichierChoisi: _peutUploader,
               onUpload: _uploader,
             ),
           ],
@@ -202,11 +257,163 @@ class _UploadDocumentSheetState extends State<UploadDocumentSheet> {
       ),
     );
   }
+
+  // ── Section mandat (délégué) ──────────────────────────────
+  Widget _sectionMandat(bool enTraindUploader) {
+    if (_chargementMandats) {
+      return const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: KademiColors.bleuProfond,
+          ),
+        ),
+      );
+    }
+    if (_erreurMandats != null) {
+      return _AvisMandat(
+        texte: _erreurMandats!,
+        onReessayer: () {
+          final user = context.read<AuthProvider>().currentUser;
+          if (user != null) _chargerMandats(user.id);
+        },
+      );
+    }
+    if (_mandats.isEmpty) {
+      return const _AvisMandat(
+        texte:
+            'Tu n\'as aucun mandat actif. Un mandat validé par '
+            'l\'administration est nécessaire pour publier un document.',
+      );
+    }
+    return Column(
+      children: _mandats.map((m) {
+        final actif = _mandatChoisi?.id == m.id;
+        final expire = m.expireLe.toLocal();
+        return GestureDetector(
+          onTap: enTraindUploader
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _mandatChoisi = m);
+                },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: actif
+                  ? KademiColors.bleuProfond.withOpacity(0.06)
+                  : KademiColors.fondChamp,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: actif
+                    ? KademiColors.bleuProfond.withOpacity(0.4)
+                    : KademiColors.separateur,
+                width: actif ? 1.5 : 0.8,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.verified_user_rounded,
+                  size: 18,
+                  color: actif
+                      ? KademiColors.bleuProfond
+                      : KademiColors.texteSecondaire,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        m.libelle,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 13,
+                          fontWeight: actif ? FontWeight.w600 : FontWeight.w400,
+                          color: KademiColors.textePrincipal,
+                        ),
+                      ),
+                      Text(
+                        'Valide jusqu\'au ${expire.day}/${expire.month}/${expire.year}',
+                        style: const TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 11,
+                          color: KademiColors.texteSecondaire,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  actif
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_unchecked_rounded,
+                  size: 20,
+                  color: actif
+                      ? KademiColors.bleuProfond
+                      : KademiColors.separateur,
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════
-// WIDGETS INTERNES NETTOYÉS
+// WIDGETS INTERNES
 // ═══════════════════════════════════════════════════════════════
+
+class _AvisMandat extends StatelessWidget {
+  final String texte;
+  final VoidCallback? onReessayer;
+  const _AvisMandat({required this.texte, this.onReessayer});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: KademiColors.avertissement.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: KademiColors.avertissement.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            texte,
+            style: const TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 12.5,
+              height: 1.5,
+              color: KademiColors.textePrincipal,
+            ),
+          ),
+          if (onReessayer != null)
+            TextButton(
+              onPressed: onReessayer,
+              child: const Text(
+                'Réessayer',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  color: KademiColors.bleuProfond,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _Poignee extends StatelessWidget {
   @override
@@ -300,10 +507,7 @@ class _ZoneSelecteurFichier extends StatelessWidget {
   final PlatformFile? fichier;
   final VoidCallback? onChoisir;
 
-  const _ZoneSelecteurFichier({
-    required this.fichier,
-    required this.onChoisir,
-  });
+  const _ZoneSelecteurFichier({required this.fichier, required this.onChoisir});
 
   @override
   Widget build(BuildContext context) {
@@ -378,10 +582,7 @@ class _FichierSelectionne extends StatelessWidget {
   final PlatformFile fichier;
   final VoidCallback? onChanger;
 
-  const _FichierSelectionne({
-    required this.fichier,
-    required this.onChanger,
-  });
+  const _FichierSelectionne({required this.fichier, required this.onChanger});
 
   @override
   Widget build(BuildContext context) {
@@ -411,8 +612,11 @@ class _FichierSelectionne extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(config['icone'] as IconData,
-                    color: config['couleur'] as Color, size: 20),
+                Icon(
+                  config['icone'] as IconData,
+                  color: config['couleur'] as Color,
+                  size: 20,
+                ),
                 Text(
                   config['label'] as String,
                   style: TextStyle(
@@ -644,23 +848,19 @@ class _SelectorPublic extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(icone,
-                    size: 18,
-                    color: selectionne
-                        ? couleur
-                        : KademiColors.texteSecondaire),
+                Icon(
+                  icone,
+                  size: 18,
+                  color: selectionne ? couleur : KademiColors.texteSecondaire,
+                ),
                 const SizedBox(width: 10),
                 Text(
                   label,
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 13,
-                    fontWeight: selectionne
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                    color: selectionne
-                        ? couleur
-                        : KademiColors.textePrincipal,
+                    fontWeight: selectionne ? FontWeight.w600 : FontWeight.w400,
+                    color: selectionne ? couleur : KademiColors.textePrincipal,
                   ),
                 ),
                 const Spacer(),
@@ -672,9 +872,7 @@ class _SelectorPublic extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: selectionne ? couleur : Colors.transparent,
                     border: Border.all(
-                      color: selectionne
-                          ? couleur
-                          : KademiColors.separateur,
+                      color: selectionne ? couleur : KademiColors.separateur,
                       width: 1.5,
                     ),
                   ),
@@ -705,10 +903,10 @@ class _BarreUpload extends StatelessWidget {
     final label = pct < 40
         ? 'Lecture du fichier…'
         : pct < 70
-            ? 'Envoi en cours…'
-            : pct < 90
-                ? 'Enregistrement…'
-                : 'Finalisation…';
+        ? 'Envoi en cours…'
+        : pct < 90
+        ? 'Enregistrement…'
+        : 'Finalisation…';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -764,9 +962,7 @@ class _MessageErreur extends StatelessWidget {
       decoration: BoxDecoration(
         color: KademiColors.erreur.withOpacity(0.06),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: KademiColors.erreur.withOpacity(0.2),
-        ),
+        border: Border.all(color: KademiColors.erreur.withOpacity(0.2)),
       ),
       child: Row(
         children: [
@@ -812,11 +1008,12 @@ class _BoutonUpload extends StatelessWidget {
           width: double.infinity,
           height: 52,
           child: ElevatedButton(
-            onPressed: uploading ? null : onUpload,
+            onPressed: (uploading || !fichierChoisi) ? null : onUpload,
             style: ElevatedButton.styleFrom(
               backgroundColor: KademiColors.bleuProfond,
-              disabledBackgroundColor:
-                  KademiColors.bleuProfond.withOpacity(0.5),
+              disabledBackgroundColor: KademiColors.bleuProfond.withOpacity(
+                0.5,
+              ),
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(

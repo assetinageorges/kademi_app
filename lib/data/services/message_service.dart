@@ -3,6 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../modeles/conversation_model.dart';
 import '../modeles/message_model.dart';
+import '../modeles/user_model.dart';
+
+/// Exception personnalisée pour remonter des messages clairs à l'UI/UX
+class MessageException implements Exception {
+  final String message;
+  MessageException(this.message);
+
+  @override
+  String toString() => message;
+}
 
 class MessageService {
   final SupabaseClient _supabase = Supabase.instance.client;
@@ -11,7 +21,6 @@ class MessageService {
 
   Future<List<ConversationModel>> chargerConversations(String userId) async {
     try {
-      // Conversations où l'utilisateur est membre
       final membresData = await _supabase
           .from('conversation_membres')
           .select('conversation_id')
@@ -31,7 +40,6 @@ class MessageService {
 
       final conversations = (data as List).map((map) {
         final conv = ConversationModel.depuisMap(map);
-        // On extrait les membres déjà inclus dans la réponse
         if (map['conversation_membres'] != null) {
           final membresList = map['conversation_membres'] as List;
           conv.membres = membresList
@@ -45,19 +53,18 @@ class MessageService {
         return conv;
       }).toList();
 
-      // ── Aperçu photos pour le stack d'avatars (groupes/classes) ──
-      // Gratuit : déjà présent dans conversation_membres, aucune requête ajoutée
+      // Stack d'avatars pour groupes et communautés
       for (final conv in conversations) {
         if (conv.estGroupe || conv.estCommunaute) {
           conv.membresApercu = conv.membres
               .map((m) => m.userPhoto)
+              .where((photo) => photo != null && photo.isNotEmpty)
               .take(3)
               .toList();
         }
       }
 
-      // ── Rôle universitaire de l'interlocuteur (DM uniquement) ────
-      // 1 seule requête groupée pour toutes les conversations directes
+      // Rôle universitaire pour conversations directes
       final directes = conversations.where((c) => c.estDirect).toList();
       if (directes.isNotEmpty) {
         final autreIdParConv = <String, String>{};
@@ -91,7 +98,7 @@ class MessageService {
       return conversations;
     } catch (e) {
       debugPrint('Erreur chargement conversations : $e');
-      rethrow;
+      throw MessageException('Impossible de charger vos conversations.');
     }
   }
 
@@ -109,6 +116,61 @@ class MessageService {
     }
   }
 
+  // ── SÉLECTEUR DE CIBLE DE DIFFUSION (Clean Architecture) ──
+
+  Future<List<Map<String, dynamic>>> chargerCiblesPourPortee({
+    required PorteeDiffusion portee,
+    required String userId,
+  }) async {
+    try {
+      final profil = await _supabase
+          .from('profiles')
+          .select('departement_id, faculte_id, universite_id')
+          .eq('id', userId)
+          .single();
+
+      switch (portee) {
+        case PorteeDiffusion.promotion:
+          final data = await _supabase
+              .from('promotions')
+              .select('id, niveau, annee_academique')
+              .eq('departement_id', profil['departement_id']);
+          return (data as List)
+              .map(
+                (p) => {
+                  'id': p['id'],
+                  'label': '${p['niveau']} · ${p['annee_academique']}',
+                },
+              )
+              .toList();
+
+        case PorteeDiffusion.parcours:
+          final data = await _supabase
+              .from('departements')
+              .select('id, nom')
+              .eq('faculte_id', profil['faculte_id']);
+          return (data as List)
+              .map((d) => {'id': d['id'], 'label': d['nom']})
+              .toList();
+
+        case PorteeDiffusion.faculte:
+          final data = await _supabase
+              .from('facultes')
+              .select('id, nom')
+              .eq('universite_id', profil['universite_id']);
+          return (data as List)
+              .map((f) => {'id': f['id'], 'label': f['nom']})
+              .toList();
+
+        default:
+          return [];
+      }
+    } catch (e) {
+      debugPrint('Erreur lors du chargement des cibles de diffusion : $e');
+      return [];
+    }
+  }
+
   // ── CRÉER UNE CONVERSATION DIRECTE ───────────────────────
 
   Future<ConversationModel> creerDirect({
@@ -118,11 +180,9 @@ class MessageService {
     required String autreNom,
   }) async {
     try {
-      // Vérifier si une conversation directe existe déjà
       final existante = await _trouverDirect(monId, autreId);
       if (existante != null) return existante;
 
-      // Créer la conversation
       final convData = await _supabase
           .from('conversations')
           .insert({
@@ -135,7 +195,6 @@ class MessageService {
 
       final conv = ConversationModel.depuisMap(convData);
 
-      // Ajouter les deux membres
       await _supabase.from('conversation_membres').insert([
         {
           'conversation_id': conv.id,
@@ -151,19 +210,11 @@ class MessageService {
         },
       ]);
 
-      // Recharger une fois pour avoir la liste des membres à jour
-      final membresData = await _supabase
-          .from('conversation_membres')
-          .select()
-          .eq('conversation_id', conv.id);
-
-      conv.membres = List<MembreModel>.from(
-        membresData.map((m) => MembreModel.depuisMap(m)),
-      );
+      conv.membres = await _chargerMembres(conv.id);
       return conv;
     } catch (e) {
       debugPrint('Erreur créer direct : $e');
-      rethrow;
+      throw MessageException('Impossible de démarrer cette discussion.');
     }
   }
 
@@ -212,18 +263,23 @@ class MessageService {
     }
   }
 
-  // ── CRÉER UN GROUPE ──────────────────────────────────────
+  // ── CRÉER UN GROUPE / COMMUNAUTÉ ─────────────────────────
 
   Future<ConversationModel> creerGroupe({
     required String creePar,
     required String creeurNom,
     required String nom,
+    String? description,
+    String? photoUrl,
+    PorteeDiffusion? porteeDiffusion,
+    String? cibleDiffusionId,
+    String modeAdhesion = 'libre',
     required List<Map<String, String>> membres,
     String type = 'groupe',
   }) async {
     assert(
       type != 'partenaire',
-      'Un canal partenaire naît de la validation d\'une demande_badge, jamais d\'un appel client.',
+      'Un canal partenaire naît de la validation d\'une demande_badge.',
     );
 
     try {
@@ -233,6 +289,11 @@ class MessageService {
             'nom': nom,
             'type': type,
             'cree_par': creePar,
+            'description': description,
+            'photo_url': photoUrl,
+            'portee_diffusion': porteeDiffusion?.valeurBdd,
+            'cible_diffusion_id': cibleDiffusionId,
+            'mode_adhesion': modeAdhesion,
             'derniere_activite': DateTime.now().toIso8601String(),
           })
           .select()
@@ -240,7 +301,6 @@ class MessageService {
 
       final conv = ConversationModel.depuisMap(convData);
 
-      // Membres : créateur admin + autres
       final membresMaps = [
         {
           'conversation_id': conv.id,
@@ -263,18 +323,54 @@ class MessageService {
       return conv;
     } on PostgrestException catch (e) {
       if (e.message.contains('Passe en Premium')) {
-        throw Exception(
+        throw MessageException(
           'Tu as déjà un canal communautaire gratuit. Passe en Premium pour en créer davantage.',
         );
       }
-      if (e.code == '42501' || e.message.contains('row-level security')) {
-        throw Exception('Tu n\'as pas les droits pour créer ce type de canal.');
+      if (e.message.contains('non autorisee') ||
+          e.message.contains('non autorisée')) {
+        throw MessageException(
+          'Cette portée de diffusion n\'est pas autorisée pour ton compte.',
+        );
       }
-      debugPrint('Erreur créer groupe : ${e.message}');
-      rethrow;
+      if (e.message.contains('appartenir à l\'université')) {
+        throw MessageException(
+          'La cible choisie n\'appartient pas à ton université.',
+        );
+      }
+      if (e.code == '42501' || e.message.contains('row-level security')) {
+        throw MessageException('Tu n\'as pas les droits nécessaires.');
+      }
+      throw MessageException('Erreur de création : ${e.message}');
     } catch (e) {
       debugPrint('Erreur créer groupe : $e');
-      rethrow;
+      throw MessageException('Impossible de créer cet espace.');
+    }
+  }
+
+  // ── UPLOAD PHOTO DE COMMUNAUTÉ ────────────────────────────
+
+  Future<String> uploaderPhotoCommunaute(
+    String userId,
+    dynamic fichierBytes,
+  ) async {
+    try {
+      final nomFichier =
+          '$userId/communaute_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await _supabase.storage
+          .from('communautes')
+          .uploadBinary(
+            nomFichier,
+            fichierBytes,
+            fileOptions: const FileOptions(
+              upsert: true,
+              contentType: 'image/jpeg',
+            ),
+          );
+      return _supabase.storage.from('communautes').getPublicUrl(nomFichier);
+    } catch (e) {
+      debugPrint('Erreur upload photo : $e');
+      throw MessageException('Échec de l\'envoi de la photo de couverture.');
     }
   }
 
@@ -302,7 +398,6 @@ class MessageService {
 
       final messages = (data as List).map((e) {
         final map = Map<String, dynamic>.from(e);
-        // Extraire le count du JOIN
         final lecturesList = map['lectures_count'] as List?;
         map['lectures_count'] = lecturesList != null && lecturesList.isNotEmpty
             ? (lecturesList.first['count'] as int? ?? 0)
@@ -313,7 +408,7 @@ class MessageService {
       return messages.reversed.toList();
     } catch (e) {
       debugPrint('Erreur chargement messages : $e');
-      rethrow;
+      throw MessageException('Erreur lors du chargement de la discussion.');
     }
   }
 
@@ -339,7 +434,6 @@ class MessageService {
             'type': type,
             'image_url': imageUrl,
             'reply_to': replyTo,
-            // ← lu_par supprimé — géré par message_lectures
           })
           .select()
           .single();
@@ -347,112 +441,30 @@ class MessageService {
       return MessageModel.depuisMap(data);
     } catch (e) {
       debugPrint('Erreur envoi message : $e');
-      rethrow;
+      throw MessageException('Impossible d\'envoyer le message.');
     }
   }
 
-  Future<void> notifierNouveauMessage({
-    required String destinataireId,
-    required String expediteurNom,
-    required String contenu,
-    required String convId,
-  }) async {
-    try {
-      debugPrint('📤 Envoi notif à : $destinataireId');
-      await _supabase.functions.invoke(
-        'envoyer-notification',
-        body: {
-          'cible_id': destinataireId,
-          'destinataire_id': destinataireId,
-          'titre': expediteurNom,
-          'corps': contenu.length > 80
-              ? '${contenu.substring(0, 80)}...'
-              : contenu,
-          'type': 'message',
-          'conversation_id': convId, // ← clé pour le filtre foreground
-          'expediteur_nom': expediteurNom,
-          'route': '/messages/$convId',
-        },
-      );
-      debugPrint('📤 Notification envoyée à : $destinataireId');
-    } catch (e) {
-      debugPrint('Erreur notification message : $e');
-      // Non bloquant
-    }
-  }
+  // ── LECTURES OPTIMISÉES (1 seul appel RPC/Batch) ──────────
 
-  // ─── LECTURE ─────────────────────────────────────────────────
-  RealtimeChannel ecouterLectures(
-    String convId,
-    void Function(String messageId) onMessageLu,
-  ) {
-    return _supabase
-        .channel('lectures_$convId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'message_lectures',
-          // Pas de filtre direct sur conversation_id (pas dans message_lectures)
-          // On filtre côté callback
-          callback: (payload) {
-            final messageId = payload.newRecord['message_id'] as String?;
-            if (messageId != null) onMessageLu(messageId);
-          },
-        )
-        .subscribe();
-  }
-
-  /// Marque un message comme lu par userId (via RPC atomique)
   Future<void> marquerLu(String messageId, String userId) async {
     try {
       await _supabase.rpc(
         'marquer_message_lu',
         params: {'p_message_id': messageId},
-        // auth.uid() est lu côté serveur — userId non nécessaire
       );
     } catch (e) {
       debugPrint('Erreur marquerLu : $e');
     }
   }
 
-  /// Marque tous les messages non lus d'une conversation comme lus
+  /// ✅ OPTIMISÉ : Effectue l'opération en appel unique
   Future<void> marquerTousLus(String convId, String userId) async {
     try {
-      // ① Récupérer les IDs déjà lus par cet user
-      final dejaLus = await _supabase
-          .from('message_lectures')
-          .select('message_id')
-          .eq('utilisateur_id', userId);
-
-      final idsDejaLus = (dejaLus as List)
-          .map((e) => e['message_id'] as String)
-          .toList();
-
-      // ② Récupérer les messages non lus de cette conversation
-      var query = _supabase
-          .from('messages')
-          .select('id')
-          .eq('conversation_id', convId)
-          .neq('expediteur_id', userId);
-
-      // ③ Exclure les déjà lus si nécessaire
-      final nonLus = idsDejaLus.isEmpty
-          ? await query
-          : await query.not(
-              'id',
-              'in',
-              '(${idsDejaLus.map((id) => '"$id"').join(',')})',
-            );
-
-      if ((nonLus as List).isEmpty) return;
-
-      // ④ Marquer via RPC — 1 appel par message
-      for (final msg in nonLus) {
-        await _supabase.rpc(
-          'marquer_message_lu',
-          params: {'p_message_id': msg['id']},
-        );
-      }
+      await _supabase.rpc(
+        'marquer_tous_messages_lus',
+        params: {'p_conversation_id': convId, 'p_user_id': userId},
+      );
     } catch (e) {
       debugPrint('Erreur marquerTousLus : $e');
     }
@@ -463,18 +475,18 @@ class MessageService {
       await _supabase.from('messages').delete().eq('id', messageId);
     } catch (e) {
       debugPrint('Erreur suppression message : $e');
-      rethrow;
+      throw MessageException('Impossible de supprimer ce message.');
     }
   }
 
-  // ── REALTIME ─────────────────────────────────────────────
+  // ── REALTIME & PRÉSENCE ───────────────────────────────────
 
   RealtimeChannel ecouterMessages(
     String convId,
     void Function(MessageModel) onNouveauMessage,
     void Function(String messageId) onMessageSupprime,
   ) {
-    final canal = _supabase
+    return _supabase
         .channel('messages_$convId')
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
@@ -508,15 +520,91 @@ class MessageService {
             if (id != null) onMessageSupprime(id);
           },
         )
-        .subscribe((status, error) {
-          // ← Logger le statut pour diagnostiquer
-          debugPrint('📡 Realtime messages_$convId : $status');
-          if (error != null) {
-            debugPrint('❌ Erreur Realtime : $error');
+        .subscribe();
+  }
+
+  RealtimeChannel rejoindrePresence({
+    required String convId,
+    required String userId,
+    required String userNom,
+    required void Function(List<Map<String, dynamic>> utilisateursEnLigne)
+    onPresenceChange,
+  }) {
+    final canal = _supabase.channel('presence:$convId');
+
+    List<Map<String, dynamic>> extraireUtilisateursUniques(
+      List<SinglePresenceState> etats,
+    ) {
+      final Map<String, Map<String, dynamic>> utilisateursUniques = {};
+      for (var etat in etats) {
+        for (var p in etat.presences) {
+          final payload = Map<String, dynamic>.from(p.payload);
+          final idEtudiant = payload['user_id'] as String?;
+          if (idEtudiant != null) {
+            utilisateursUniques[idEtudiant] = payload;
+          }
+        }
+      }
+      return utilisateursUniques.values.toList();
+    }
+
+    canal
+        .onPresenceSync(
+          (_) => onPresenceChange(
+            extraireUtilisateursUniques(canal.presenceState()),
+          ),
+        )
+        .onPresenceJoin(
+          (_) => onPresenceChange(
+            extraireUtilisateursUniques(canal.presenceState()),
+          ),
+        )
+        .onPresenceLeave(
+          (_) => onPresenceChange(
+            extraireUtilisateursUniques(canal.presenceState()),
+          ),
+        )
+        .subscribe((status, _) async {
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            await canal.track({
+              'user_id': userId,
+              'user_nom': userNom,
+              'en_ligne': true,
+              'derniere_activite': DateTime.now().toIso8601String(),
+            });
           }
         });
 
     return canal;
+  }
+
+  Future<void> envoyerTyping({
+    required RealtimeChannel canal,
+    required String userId,
+    required String userNom,
+    required bool frappe,
+  }) async {
+    await canal.sendBroadcastMessage(
+      event: 'typing',
+      payload: {'user_id': userId, 'user_nom': userNom, 'frappe': frappe},
+    );
+  }
+
+  void ecouterTyping({
+    required RealtimeChannel canal,
+    required String monId,
+    required void Function(String userId, String nom, bool frappe) onTyping,
+  }) {
+    canal.onBroadcast(
+      event: 'typing',
+      callback: (payload) {
+        final userId = payload['user_id'] as String? ?? '';
+        if (userId == monId) return;
+        final nom = payload['user_nom'] as String? ?? '';
+        final frappe = payload['frappe'] as bool? ?? false;
+        onTyping(userId, nom, frappe);
+      },
+    );
   }
 
   RealtimeChannel ecouterConversations(
@@ -534,8 +622,6 @@ class MessageService {
         .subscribe();
   }
 
-  // ── CHERCHER DES UTILISATEURS ──  ──────────────────────────
-
   Future<List<Map<String, dynamic>>> chercherUtilisateurs(String query) async {
     try {
       final data = await _supabase
@@ -549,92 +635,49 @@ class MessageService {
       return [];
     }
   }
-  // ─── PRÉSENCE ────────────────────────────────────────────────
 
-  /// Rejoint le canal de présence d'une conversation
-  /// Retourne le canal pour que l'appelant puisse s'en désabonner
-  RealtimeChannel rejoindrePresence({
+  Future<void> notifierNouveauMessage({
+    required String destinataireId,
+    required String expediteurNom,
+    required String contenu,
     required String convId,
-    required String userId,
-    required String userNom,
-    required void Function(List<Map<String, dynamic>> utilisateursEnLigne)
-    onPresenceChange,
-  }) {
-    final canal = _supabase.channel('presence:$convId');
-
-    // 🚀 CORRECTION : On utilise le vrai type List<SinglePresenceState> de Supabase
-    List<Map<String, dynamic>> _extraireUtilisateursUniques(
-      List<SinglePresenceState> etats,
-    ) {
-      final Map<String, Map<String, dynamic>> utilisateursUniques = {};
-
-      for (var etat in etats) {
-        // Chaque etat contient une liste de 'presences'
-        for (var p in etat.presences) {
-          final payload = Map<String, dynamic>.from(p.payload);
-          final idEtudiant = payload['user_id'] as String?;
-
-          if (idEtudiant != null) {
-            utilisateursUniques[idEtudiant] = payload;
-          }
-        }
-      }
-
-      return utilisateursUniques.values.toList();
-    }
-
-    canal
-        .onPresenceSync((_) {
-          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
-        })
-        .onPresenceJoin((_) {
-          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
-        })
-        .onPresenceLeave((_) {
-          onPresenceChange(_extraireUtilisateursUniques(canal.presenceState()));
-        })
-        .subscribe((status, _) async {
-          if (status == RealtimeSubscribeStatus.subscribed) {
-            await canal.track({
-              'user_id': userId,
-              'user_nom': userNom,
-              'en_ligne': true,
-              'derniere_activite': DateTime.now().toIso8601String(),
-            });
-          }
-        });
-
-    return canal;
-  }
-
-  /// Met à jour le statut "en train d'écrire"
-  Future<void> envoyerTyping({
-    required RealtimeChannel canal,
-    required String userId,
-    required String userNom,
-    required bool frappe,
   }) async {
-    await canal.sendBroadcastMessage(
-      event: 'typing',
-      payload: {'user_id': userId, 'user_nom': userNom, 'frappe': frappe},
-    );
+    try {
+      await _supabase.functions.invoke(
+        'envoyer-notification',
+        body: {
+          'cible_id': destinataireId,
+          'destinataire_id': destinataireId,
+          'titre': expediteurNom,
+          'corps': contenu.length > 80
+              ? '${contenu.substring(0, 80)}...'
+              : contenu,
+          'type': 'message',
+          'conversation_id': convId,
+          'expediteur_nom': expediteurNom,
+          'route': '/messages/$convId',
+        },
+      );
+    } catch (e) {
+      debugPrint('Erreur notification message : $e');
+    }
   }
 
-  /// Écoute les événements "typing" sur le canal
-  void ecouterTyping({
-    required RealtimeChannel canal,
-    required String monId,
-    required void Function(String userId, String nom, bool frappe) onTyping,
-  }) {
-    canal.onBroadcast(
-      event: 'typing',
-      callback: (payload) {
-        final userId = payload['user_id'] as String? ?? '';
-        if (userId == monId) return; // Ignorer mes propres événements
-        final nom = payload['user_nom'] as String? ?? '';
-        final frappe = payload['frappe'] as bool? ?? false;
-        onTyping(userId, nom, frappe);
-      },
-    );
+  RealtimeChannel ecouterLectures(
+    String convId,
+    void Function(String messageId) onMessageLu,
+  ) {
+    return _supabase
+        .channel('lectures_$convId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'message_lectures',
+          callback: (payload) {
+            final messageId = payload.newRecord['message_id'] as String?;
+            if (messageId != null) onMessageLu(messageId);
+          },
+        )
+        .subscribe();
   }
 }

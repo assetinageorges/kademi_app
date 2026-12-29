@@ -12,6 +12,7 @@ import 'widgets/conversation_tile.dart';
 import 'widgets/messages_etats.dart';
 import 'widgets/nouvelle_conversation_sheet.dart';
 import 'widgets/community_card.dart';
+import 'onglet_decouvrir_view.dart';
 
 class MessagesScreen extends StatefulWidget {
   const MessagesScreen({super.key});
@@ -29,7 +30,7 @@ class _MessagesScreenState extends State<MessagesScreen>
   @override
   void initState() {
     super.initState();
-    _ongletCtrl = TabController(length: 2, vsync: this);
+    _ongletCtrl = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _charger());
   }
 
@@ -43,6 +44,22 @@ class _MessagesScreenState extends State<MessagesScreen>
   void _charger() {
     final user = context.read<AuthProvider>().currentUser;
     if (user != null) context.read<MessageProvider>().initialiser(user.id);
+  }
+
+  Future<void> _actualiser(MessageProvider p, String userId) async {
+    final messager = ScaffoldMessenger.of(context);
+    final ok = await p.rafraichir(userId);
+    if (!ok && mounted) {
+      messager.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Actualisation impossible. Vérifie ta connexion.',
+            style: TextStyle(fontFamily: 'Poppins'),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   @override
@@ -101,6 +118,7 @@ class _MessagesScreenState extends State<MessagesScreen>
           tabs: const [
             Tab(text: 'Communauté'),
             Tab(text: 'Discussions'),
+            Tab(text: 'Découvrir'),
           ],
         ),
       ),
@@ -258,6 +276,7 @@ class _MessagesScreenState extends State<MessagesScreen>
               msgProvider,
             ),
             _buildOngletDiscussions(discussions, user, msgProvider),
+            const OngletDecouvrirView(),
           ],
         );
       },
@@ -284,7 +303,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
     return RefreshIndicator(
       color: KademiColors.bleuProfond,
-      onRefresh: () async => msgProvider.rafraichir(user.id),
+      onRefresh: () => _actualiser(msgProvider, user.id),
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -352,7 +371,7 @@ class _MessagesScreenState extends State<MessagesScreen>
     }
     return RefreshIndicator(
       color: KademiColors.bleuProfond,
-      onRefresh: () async => msgProvider.rafraichir(user.id),
+      onRefresh: () => _actualiser(msgProvider, user.id),
       child: ListView.separated(
         itemCount: discussions.length,
         separatorBuilder: (_, __) => const Divider(

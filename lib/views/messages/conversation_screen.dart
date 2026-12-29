@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'widgets/message_bubble.dart';
 import 'widgets/message_input.dart';
+import 'widgets/menu_conversation.dart';
 
 class ConversationScreen extends StatefulWidget {
   final ConversationModel conversation;
@@ -433,12 +434,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                     ),
 
                     // Actions
-                    IconButton(
-                      onPressed: () {},
-                      icon: const Icon(
-                        Icons.more_vert_rounded,
-                        color: KademiColors.bleuProfond,
-                      ),
+                    MenuConversation(
+                      conversation: widget.conversation,
+                      monId: widget.monId,
                     ),
                   ],
                 ),
